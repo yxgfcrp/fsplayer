@@ -136,6 +136,7 @@ class FsTrackInfo {
     required this.index,
     required this.trackType,
     this.language,
+
     this.codec,
     this.bitrate,
     this.width,
@@ -150,6 +151,7 @@ class FsTrackInfo {
 
   /// 轨道类型
   final FsTrackType trackType;
+
 
   /// 语言代码（如 `eng`、`chi`、`jpn`）
   final String? language;
@@ -174,6 +176,7 @@ class FsTrackInfo {
 
   /// 音频轨声道数（如 `2` 表示双声道，`6` 表示 5.1 声道）
   final int? channelCount;
+
 }
 
 

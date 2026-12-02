@@ -1,7 +1,7 @@
 name: fsplayer_android
-description: "A new Flutter plugin project."
+description: "Android implementation of the fsplayer plugin."
 version: 0.0.1
-homepage:
+homepage: https://github.com/yxgfcrp/fsplayer/tree/main/packages/fsplayer_android
 
 environment:
   sdk: ^3.13.7
@@ -10,11 +10,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  plugin_platform_interface: ^2.0.2
+  fsplayer_platform_interface:
+    path: ../fsplayer_platform_interface
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  pigeon: ^30.0.4
   flutter_lints: ^6.0.0
 
 # For information on the generic Dart part of this file, see the
@@ -33,10 +35,12 @@ flutter:
   # All these are used by the tooling to maintain consistency when
   # adding or updating assets for this project.
   plugin:
+    implements: fsplayer
     platforms:
       android:
         package: com.play.fsplayer_android
-        pluginClass: FsplayerAndroidPlugin
+        pluginClass: FsPlayerAndroidPlugin
+        dartPluginClass: FsPlayerAndroid
 
   # To add assets to your plugin package, add an assets section, like this:
   # assets:

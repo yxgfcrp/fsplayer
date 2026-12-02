@@ -16,7 +16,7 @@ import kotlin.test.Test
 internal class FsplayerAndroidPluginTest {
     @Test
     fun onMethodCall_getPlatformVersion_returnsExpectedValue() {
-        val plugin = FsplayerAndroidPlugin()
+        val plugin = FsPlayerAndroidPlugin()
 
         val call = MethodCall("getPlatformVersion", null)
         val mockResult: MethodChannel.Result = Mockito.mock(MethodChannel.Result::class.java)
