@@ -2,6 +2,7 @@ package com.play.fsplayer_android
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.util.Log
 import androidx.core.net.toUri
 import com.debugly.fsplayer.player.FSMeta
 import com.debugly.fsplayer.player.FSPlayer
@@ -21,15 +22,23 @@ abstract class FsVideoPlayer(
 ) {
     val player = FSPlayer()
 
-    @Volatile private var isDisposed = false
-    var isPreparing: Boolean = true
-        protected set
+    @Volatile
+    private var isDisposed = false
+
 
     init {
         request.options.forEach { opt -> applyOption(opt) }
 
         when (request.sourceType) {
-            FsSourceType.FILE -> player.setDataSource(request.uri)
+            FsSourceType.FILE -> {
+                val path = if (request.uri.startsWith("file://")) {
+                    request.uri.toUri().path ?: request.uri
+                } else {
+                    request.uri
+                }
+                player.setDataSource(path)
+            }
+
             FsSourceType.CONTENT_URI -> player.setDataSource(context, request.uri.toUri())
             FsSourceType.NETWORK -> player.setDataSource(
                 context,
@@ -41,26 +50,21 @@ abstract class FsVideoPlayer(
         setupListeners(request.autoPlay)
     }
 
-    protected fun startPrepare() {
-        isPreparing = true
+    fun startPrepare() {
         player.prepareAsync()
     }
 
-    protected open fun onPlayerPrepared(autoPlay: Boolean) {
-        if (autoPlay) player.start()
-    }
 
-    open fun setSurfaceSize(width: Int, height: Int) {
-
-    }
+    //Surface 缓冲区尺寸，PlatformView 模式默认空实现
+    open fun setSurfaceSize(width: Int, height: Int) {}
 
     open fun dispose() {
         if (isDisposed) return
         isDisposed = true
 
+        player.reset()
         player.setSurface(null)
         player.release()
-        isPreparing = false
         queuingSink.clearIf { it.playerId == playerId }
     }
 
@@ -111,7 +115,7 @@ abstract class FsVideoPlayer(
                 height = getLongVal(FSMeta.IJKM_KEY_HEIGHT).takeIf { it > 0L },
                 frameRate = (fpsNum.toDouble() / fpsDen).takeIf { fpsNum > 0L && fpsDen > 0L },
                 sampleRate = getLongVal(FSMeta.IJKM_KEY_SAMPLE_RATE).takeIf { it > 0L },
-                channelCount = channelLayout.countOneBits().toLong().takeIf { channelLayout > 0L }
+                channelCount = channelLayout.let { java.lang.Long.bitCount(it).toLong() }
             )
         } ?: emptyList()
     }
@@ -132,6 +136,22 @@ abstract class FsVideoPlayer(
         } catch (_: Exception) {
             null
         }
+    }
+
+
+    fun setLogLevel(level: FsLogLevel) {
+        val nativeLevel = when (level) {
+            FsLogLevel.UNKNOWN -> FSPlayer.IJK_LOG_UNKNOWN
+            FsLogLevel.DEFAULT_LEVEL -> FSPlayer.IJK_LOG_DEFAULT
+            FsLogLevel.VERBOSE -> FSPlayer.IJK_LOG_VERBOSE
+            FsLogLevel.DEBUG -> FSPlayer.IJK_LOG_DEBUG
+            FsLogLevel.INFO -> FSPlayer.IJK_LOG_INFO
+            FsLogLevel.WARN -> FSPlayer.IJK_LOG_WARN
+            FsLogLevel.ERROR -> FSPlayer.IJK_LOG_ERROR
+            FsLogLevel.FATAL -> FSPlayer.IJK_LOG_FATAL
+            FsLogLevel.SILENT -> FSPlayer.IJK_LOG_SILENT
+        }
+        FSPlayer.native_setLogLevel(nativeLevel)
     }
 
     fun setScalingMode(mode: FsScalingMode) {
@@ -186,8 +206,6 @@ abstract class FsVideoPlayer(
 
     private fun setupListeners(autoPlay: Boolean) {
         player.setOnPreparedListener {
-            isPreparing = false
-            onPlayerPrepared(autoPlay)
             queuingSink.success(
                 FsVideoEvent(
                     playerId = playerId,
@@ -200,6 +218,7 @@ abstract class FsVideoPlayer(
                     loadState = (LOAD_STATE_PLAYABLE or LOAD_STATE_PLAYTHROUGH_OK).toLong()
                 )
             )
+            if (autoPlay) player.start()
         }
 
         player.setOnCompletionListener {
@@ -212,7 +231,6 @@ abstract class FsVideoPlayer(
         }
 
         player.setOnErrorListener { _, what, extra ->
-            isPreparing = false
             queuingSink.success(
                 FsVideoEvent(
                     playerId = playerId,

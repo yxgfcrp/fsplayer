@@ -43,16 +43,9 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('dispose() has not been implemented.');
   }
 
-  /// 构建渲染视频画面的平台 Widget（默认使用 [FsVideoViewType.textureView]）
+  /// 构建渲染视频画面的平台
   Widget buildView(int playerId) {
-    return buildViewWithOptions(FsVideoViewOptions(playerId: playerId));
-  }
-
-  /// 根据 [options] 构建指定渲染模式的平台视频 Widget
-  Widget buildViewWithOptions(FsVideoViewOptions options) {
-    throw UnimplementedError(
-      'buildViewWithOptions() has not been implemented.',
-    );
+    throw UnimplementedError('buildView() has not been implemented.');
   }
 
   /// 同步更新外接纹理（Texture）的物理渲染像素尺寸
@@ -87,8 +80,8 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('seekTo() has not been implemented.');
   }
 
-  /// 设置左右声道独立音量（范围 `0.0` ~ `1.0`）
-  Future<void> setVolume(int playerId, double left, double right) {
+  /// 设置播放器音量（范围 0.0 ~ 1.0）
+  Future<void> setVolume(int playerId, double volume) {
     throw UnimplementedError('setVolume() has not been implemented.');
   }
 
@@ -102,12 +95,6 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('setPlaybackSpeed() has not been implemented.');
   }
 
-  /// 设置播放期间是否保持屏幕常亮
-  Future<void> setScreenOnWhilePlaying(int playerId, bool screenOn) {
-    throw UnimplementedError(
-      'setScreenOnWhilePlaying() has not been implemented.',
-    );
-  }
 
   /// 设置 Android 音频流类型（如 `AudioManager.STREAM_MUSIC`）
   Future<void> setAudioStreamType(int playerId, int streamType) {
@@ -136,15 +123,12 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('getPlayableDuration() has not been implemented.');
   }
 
-  /// 查询当前是否正在播放
-  Future<bool> isPlaying(int playerId) {
-    throw UnimplementedError('isPlaying() has not been implemented.');
+
+  Future<void> setLogLevel(int playerId,FsLogLevel level) {
+    throw UnimplementedError('setLogLevel() has not been implemented.');
   }
 
-  /// 查询当前是否仍处于异步准备（`prepareAsync`）阶段
-  Future<bool> isPreparing(int playerId) {
-    throw UnimplementedError('isPreparing() has not been implemented.');
-  }
+
 
   // ==================== 轨道与声道 ====================
 
@@ -153,18 +137,18 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('getTrackInfo() has not been implemented.');
   }
 
-  /// 激活并切换到指定索引 [streamIndex] 的轨道
-  Future<void> selectTrack(int playerId, int streamIndex) {
+  /// 激活并切换到指定索引 index 的轨道
+  Future<void> selectTrack(int playerId, int index) {
     throw UnimplementedError('selectTrack() has not been implemented.');
   }
 
-  /// 关闭指定索引 [streamIndex] 的轨道（如关闭字幕显示）
-  Future<void> deselectTrack(int playerId, int streamIndex) {
+  /// 关闭指定索引 index 的轨道
+  Future<void> deselectTrack(int playerId, int index) {
     throw UnimplementedError('deselectTrack() has not been implemented.');
   }
 
   /// 查询指定轨道类型当前选中的轨道索引（未选中返回 `-1`）
-  Future<int> getSelectedTrack(int playerId, int trackType) {
+  Future<int> getSelectedTrack(int playerId, FsTrackType trackType) {
     throw UnimplementedError('getSelectedTrack() has not been implemented.');
   }
 
@@ -195,6 +179,11 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('setRotateDegrees() has not been implemented.');
   }
 
+  /// 获取当前画面在 X / Y / Z 轴的旋转角度
+  Future<FsRotateDegrees> getRotateDegrees(int playerId) {
+    throw UnimplementedError('getRotateDegrees() has not been implemented.');
+  }
+
   /// 设置视频画面填充缩放模式
   Future<void> setScalingMode(int playerId, FsScalingMode mode) {
     throw UnimplementedError('setScalingMode() has not been implemented.');
@@ -207,11 +196,11 @@ abstract class FsPlayerPlatform extends PlatformInterface {
 
   /// 调节视频画面色彩参数（亮度、饱和度、对比度）
   Future<void> setColorPreference(
-      int playerId, {
-        required double brightness,
-        required double saturation,
-        required double contrast,
-      }) {
+    int playerId, {
+    required double brightness,
+    required double saturation,
+    required double contrast,
+  }) {
     throw UnimplementedError('setColorPreference() has not been implemented.');
   }
 

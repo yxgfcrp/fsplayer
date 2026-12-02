@@ -16,13 +16,14 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   static FsPlayerAndroid? _instance;
 
-  /// Flutter 引擎启动时自动调用此方法注册 Android 平台实现
   static void registerWith() {
     _instance ??= FsPlayerAndroid._();
     FsPlayerPlatform.instance = _instance!;
   }
 
   final _api = pigeon.FsPlayerApi();
+
+  late final Stream<pigeon.FsVideoEvent> _rawEventStream = pigeon.videoEvents();
 
   /// 存储每个播放器对应的异步事件流控制器（playerId -> StreamController）
   final _controllers = <int, StreamController<FsVideoEvent>>{};
@@ -72,8 +73,7 @@ class FsPlayerAndroid extends FsPlayerPlatform {
       () => StreamController<FsVideoEvent>.broadcast(),
     );
 
-    _subscriptions[playerId] = pigeon
-        .videoEvents()
+    _subscriptions[playerId] = _rawEventStream
         .where((event) => event.playerId == playerId)
         .listen(
           (pigeonEvent) {
@@ -97,14 +97,7 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   @override
   Widget buildView(int playerId) {
-    return buildViewWithOptions(FsVideoViewOptions(playerId: playerId));
-  }
-
-  @override
-  Widget buildViewWithOptions(FsVideoViewOptions options) {
-    final int playerId = options.playerId;
-    final viewType = _viewTypes[playerId] ?? options.viewType;
-
+    final viewType = _viewTypes[playerId] ?? FsVideoViewType.textureView;
     switch (viewType) {
       case FsVideoViewType.textureView:
         return Texture(textureId: playerId);
@@ -134,8 +127,8 @@ class FsPlayerAndroid extends FsPlayerPlatform {
       _api.seekTo(playerId, position.inMilliseconds);
 
   @override
-  Future<void> setVolume(int playerId, double left, double right) =>
-      _api.setVolume(playerId, left, right);
+  Future<void> setVolume(int playerId, double volume) =>
+      _api.setVolume(playerId, volume, volume);
 
   @override
   Future<void> setLooping(int playerId, bool looping) =>
@@ -164,10 +157,9 @@ class FsPlayerAndroid extends FsPlayerPlatform {
       Duration(milliseconds: await _api.getPlayableDuration(playerId));
 
   @override
-  Future<bool> isPlaying(int playerId) => _api.isPlaying(playerId);
-
-  @override
-  Future<bool> isPreparing(int playerId) => _api.isPreparing(playerId);
+  Future<void> setLogLevel(int playerId, FsLogLevel level) {
+    return _api.setLogLevel(playerId, pigeon.FsLogLevel.values[level.index]);
+  }
 
   // ==================== 轨道与声道 ====================
 
@@ -193,16 +185,16 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   }
 
   @override
-  Future<void> selectTrack(int playerId, int stream) =>
-      _api.selectTrack(playerId, stream);
+  Future<void> selectTrack(int playerId, int index) =>
+      _api.selectTrack(playerId, index);
 
   @override
-  Future<void> deselectTrack(int playerId, int stream) =>
-      _api.deselectTrack(playerId, stream);
+  Future<void> deselectTrack(int playerId, int index) =>
+      _api.deselectTrack(playerId, index);
 
   @override
-  Future<int> getSelectedTrack(int playerId, int trackType) =>
-      _api.getSelectedTrack(playerId, trackType);
+  Future<int> getSelectedTrack(int playerId, FsTrackType trackType) =>
+      _api.getSelectedTrack(playerId, trackType.index);
 
   @override
   Future<void> setAudioChannel(int playerId, FsAudioChannel channel) =>
@@ -226,16 +218,17 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   }
 
   @override
-  Future<void> setScreenOnWhilePlaying(int playerId, bool screenOn) =>
-      _api.setScreenOnWhilePlaying(playerId, screenOn);
-
-
-  @override
   Future<void> stepToNextFrame(int playerId) => _api.stepToNextFrame(playerId);
 
   @override
   Future<void> setRotateDegrees(int playerId, double x, double y, double z) =>
       _api.setRotateDegrees(playerId, x, y, z);
+
+  @override
+  Future<FsRotateDegrees> getRotateDegrees(int playerId) async {
+    final p = await _api.getRotateDegrees(playerId);
+    return FsRotateDegrees(x: p.x, y: p.y, z: p.z);
+  }
 
   @override
   Future<void> setScalingMode(int playerId, FsScalingMode mode) =>

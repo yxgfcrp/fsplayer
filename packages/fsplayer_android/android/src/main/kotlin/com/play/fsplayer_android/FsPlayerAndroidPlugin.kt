@@ -1,6 +1,7 @@
 package com.play.fsplayer_android
 
 import android.content.Context
+import android.util.Log
 import com.play.fsplayer_android.platformview.FsPlayerViewFactory
 import com.play.fsplayer_android.platformview.FsVideoPlatformViewPlayer
 import com.play.fsplayer_android.texture.FsVideoTexturePlayer
@@ -108,17 +109,12 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.player?.speed = speed.toFloat()
     }
 
-    override fun setScreenOnWhilePlaying(playerId: Long, screenOn: Boolean) {
-        players[playerId]?.player?.setScreenOnWhilePlaying(screenOn)
-    }
-
-
 
     override fun setOption(playerId: Long, option: FsOption) {
         players[playerId]?.applyOption(option)
     }
 
-    // ========== 状态查询 ==========
+    // ========== 视频时间 ==========
 
     override fun getCurrentPosition(playerId: Long): Long =
         players[playerId]?.player?.currentPosition ?: 0L
@@ -126,24 +122,18 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
     override fun getDuration(playerId: Long): Long =
         players[playerId]?.player?.duration ?: 0L
 
-    override fun isPlaying(playerId: Long): Boolean =
-        players[playerId]?.player?.isPlaying ?: false
-
-
-    override fun isPreparing(playerId: Long): Boolean =
-        players[playerId]?.isPreparing ?: false
 
     // ========== 轨道信息 ==========
 
     override fun getTrackInfo(playerId: Long): List<FsTrackInfo> =
         players[playerId]?.getTrackInfo() ?: emptyList()
 
-    override fun selectTrack(playerId: Long, stream: Long) {
-        players[playerId]?.player?.selectTrack(stream.toInt())
+    override fun selectTrack(playerId: Long, index: Long) {
+        players[playerId]?.player?.selectTrack(index.toInt())
     }
 
-    override fun deselectTrack(playerId: Long, stream: Long) {
-        players[playerId]?.player?.deselectTrack(stream.toInt())
+    override fun deselectTrack(playerId: Long, index: Long) {
+        players[playerId]?.player?.deselectTrack(index.toInt())
     }
 
     override fun getSelectedTrack(playerId: Long, trackType: Long): Long =
@@ -162,8 +152,23 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.player?.stepToNextFrame()
     }
 
+    override fun setLogLevel(playerId: Long, level: FsLogLevel) {
+        players[playerId]?.setLogLevel(level)
+    }
+
+
     override fun setRotateDegrees(playerId: Long, x: Double, y: Double, z: Double) {
         players[playerId]?.player?.setRotateDegrees(x.toFloat(), y.toFloat(), z.toFloat())
+    }
+
+
+    override fun getRotateDegrees(playerId: Long): FsRotateDegrees {
+        val p = players[playerId]?.player
+        return FsRotateDegrees(
+            x = p?.xRotateDegrees?.toDouble() ?: 0.0,
+            y = p?.yRotateDegrees?.toDouble() ?: 0.0,
+            z = p?.zRotateDegrees?.toDouble() ?: 0.0
+        )
     }
 
     override fun setScalingMode(playerId: Long, mode: FsScalingMode) {

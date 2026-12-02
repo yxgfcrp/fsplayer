@@ -103,10 +103,18 @@ enum FsSourceType {
   contentUri;
 }
 
-/// 播放状态，对应 FSPlayer 的 MP_STATE_*。
-/// 注意：Android 的 playbackScheduleFromState() 里 MP_STATE_END(9) 会被
-/// 归一化成 PLAYBACK_SCHEDULE_STOPPED(7)，对外通知里不会出现独立的 end。
-/// 因此这里不保留 end，原生实现层用 FsPlaybackState.fromValue(9) → stopped。
+enum FsLogLevel {
+  unknown,
+  defaultLevel,
+  verbose,
+  debug,
+  info,
+  warn,
+  error,
+  fatal,
+  silent;
+}
+
 enum FsPlaybackState {
   idle,
   initialized,
@@ -125,7 +133,6 @@ enum FsVideoViewType {
   platformView;
 }
 
-/// 轨道类型，对应 ITrackInfo 的 MEDIA_TRACK_TYPE_*。
 enum FsTrackType {
   unknown,
   video,
@@ -135,21 +142,18 @@ enum FsTrackType {
   metadata;
 }
 
-/// 画面缩放模式，对应 FSPlayer 的 FS_SCALING_MODE_*。
 enum FsScalingMode {
   aspectFit,
   aspectFill,
   fill;
 }
 
-/// 音频声道，对应 FSPlayer 的 AUDIO_CHANNEL_*。
 enum FsAudioChannel {
   stereo,
   right,
   left;
 }
 
-/// 截屏类型，对应 FSPlayer 的 FS_SNAPSHOT_TYPE_*。
 enum FsSnapshotType {
   origin,
   screen,
@@ -157,8 +161,6 @@ enum FsSnapshotType {
   effectSubtitleOrigin;
 }
 
-/// 选项类别，和 Android 的 OPT_CATEGORY_* 对齐。
-/// FORMAT=1, CODEC=2, SWS=3, PLAYER=4
 enum FsOptionCategory {
   format,
   codec,
@@ -166,12 +168,6 @@ enum FsOptionCategory {
   player;
 }
 
-/// 对齐 FSPlayer.java 的 EventHandler：
-/// - MEDIA_PREPARED / MEDIA_PLAYBACK_COMPLETE / MEDIA_BUFFERING_UPDATE /
-///   MEDIA_SEEK_COMPLETE / MEDIA_SET_VIDEO_SIZE / MEDIA_TIMED_TEXT /
-///   MEDIA_ERROR / MEDIA_SET_VIDEO_SAR
-/// - MEDIA_INFO 的 arg1 子类型：VIDEO_RENDERING_START / BUFFERING_START /
-///   BUFFERING_END / PLAYBACK_STATE_CHANGED / AFTER_SEEK_FIRST_FRAME
 enum FsVideoEventType {
   initialized,
   completed,
@@ -243,16 +239,6 @@ class FsOption {
   }
 }
 
-/// 字段与 FSPlayer.java EventHandler 的对应关系：
-/// - initialized:           durationMs, loadState
-/// - videoSizeChanged:      width/height（SIZE）或 sarNum/sarDen（SAR）
-/// - bufferingUpdate:       percent（源码只给百分比，没有区间列表）
-/// - bufferingStart/End:    loadState（LOAD_STATE_* 位掩码）
-/// - playbackStateChanged:  playbackState
-/// - videoRenderingStart:   firstFrameCostMs
-/// - afterSeekFirstFrame:   seekFirstFrameCostMs
-/// - timedText:             text
-/// - error:                 what, extra
 class FsVideoEvent {
   FsVideoEvent({
     required this.playerId,
@@ -276,38 +262,28 @@ class FsVideoEvent {
 
   FsVideoEventType eventType;
 
-  /// initialized 时有效，来自 getDuration()。
   int? durationMs;
 
-  /// videoSizeChanged（SIZE）时有效。
   int? width;
 
   int? height;
 
-  /// videoSizeChanged（SAR）时有效。
   int? sarNum;
 
   int? sarDen;
 
-  /// bufferingUpdate 时有效，百分比 0~100。
   int? percent;
 
-  /// playbackStateChanged 时有效，PLAYBACK_SCHEDULE_*。
   FsPlaybackState? playbackState;
 
-  /// bufferingStart / bufferingEnd / initialized 时有效，LOAD_STATE_* 位掩码。
   int? loadState;
 
-  /// videoRenderingStart 时有效，首帧耗时 ms。
   int? firstFrameCostMs;
 
-  /// afterSeekFirstFrame 时有效，seek 后首帧耗时 ms。
   int? seekFirstFrameCostMs;
 
-  /// timedText 时有效，字幕文本。
   String? text;
 
-  /// error 时有效，MEDIA_ERROR 的 what / extra。
   int? what;
 
   int? extra;
@@ -538,7 +514,61 @@ class FsSubtitleConfig {
   }
 }
 
-/// 轨道信息。
+class FsRotateDegrees {
+  FsRotateDegrees({
+    required this.x,
+    required this.y,
+    required this.z,
+  });
+
+  double x;
+
+  double y;
+
+  double z;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      x,
+      y,
+      z,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static FsRotateDegrees decode(Object result) {
+    result as List<Object?>;
+    return FsRotateDegrees(
+      x: result[0]! as double,
+      y: result[1]! as double,
+      z: result[2]! as double,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! FsRotateDegrees || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(x, other.x) && _deepEquals(y, other.y) && _deepEquals(z, other.z);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'FsRotateDegrees(x: $x, y: $y, z: $z)';
+  }
+}
+
 class FsTrackInfo {
   FsTrackInfo({
     required this.index,
@@ -640,44 +670,50 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is FsSourceType) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    }    else if (value is FsPlaybackState) {
+    }    else if (value is FsLogLevel) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    }    else if (value is FsVideoViewType) {
+    }    else if (value is FsPlaybackState) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    }    else if (value is FsTrackType) {
+    }    else if (value is FsVideoViewType) {
       buffer.putUint8(132);
       writeValue(buffer, value.index);
-    }    else if (value is FsScalingMode) {
+    }    else if (value is FsTrackType) {
       buffer.putUint8(133);
       writeValue(buffer, value.index);
-    }    else if (value is FsAudioChannel) {
+    }    else if (value is FsScalingMode) {
       buffer.putUint8(134);
       writeValue(buffer, value.index);
-    }    else if (value is FsSnapshotType) {
+    }    else if (value is FsAudioChannel) {
       buffer.putUint8(135);
       writeValue(buffer, value.index);
-    }    else if (value is FsOptionCategory) {
+    }    else if (value is FsSnapshotType) {
       buffer.putUint8(136);
       writeValue(buffer, value.index);
-    }    else if (value is FsVideoEventType) {
+    }    else if (value is FsOptionCategory) {
       buffer.putUint8(137);
       writeValue(buffer, value.index);
-    }    else if (value is FsOption) {
+    }    else if (value is FsVideoEventType) {
       buffer.putUint8(138);
-      writeValue(buffer, value.encode());
-    }    else if (value is FsVideoEvent) {
+      writeValue(buffer, value.index);
+    }    else if (value is FsOption) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    }    else if (value is FsCreateRequest) {
+    }    else if (value is FsVideoEvent) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    }    else if (value is FsSubtitleConfig) {
+    }    else if (value is FsCreateRequest) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    }    else if (value is FsTrackInfo) {
+    }    else if (value is FsSubtitleConfig) {
       buffer.putUint8(142);
+      writeValue(buffer, value.encode());
+    }    else if (value is FsRotateDegrees) {
+      buffer.putUint8(143);
+      writeValue(buffer, value.encode());
+    }    else if (value is FsTrackInfo) {
+      buffer.putUint8(144);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -692,37 +728,42 @@ class _PigeonCodec extends StandardMessageCodec {
         return value == null ? null : FsSourceType.values[value];
       case 130:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsPlaybackState.values[value];
+        return value == null ? null : FsLogLevel.values[value];
       case 131:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsVideoViewType.values[value];
+        return value == null ? null : FsPlaybackState.values[value];
       case 132:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsTrackType.values[value];
+        return value == null ? null : FsVideoViewType.values[value];
       case 133:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsScalingMode.values[value];
+        return value == null ? null : FsTrackType.values[value];
       case 134:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsAudioChannel.values[value];
+        return value == null ? null : FsScalingMode.values[value];
       case 135:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsSnapshotType.values[value];
+        return value == null ? null : FsAudioChannel.values[value];
       case 136:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsOptionCategory.values[value];
+        return value == null ? null : FsSnapshotType.values[value];
       case 137:
         final value = readValue(buffer) as int?;
-        return value == null ? null : FsVideoEventType.values[value];
+        return value == null ? null : FsOptionCategory.values[value];
       case 138:
-        return FsOption.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : FsVideoEventType.values[value];
       case 139:
-        return FsVideoEvent.decode(readValue(buffer)!);
+        return FsOption.decode(readValue(buffer)!);
       case 140:
-        return FsCreateRequest.decode(readValue(buffer)!);
+        return FsVideoEvent.decode(readValue(buffer)!);
       case 141:
-        return FsSubtitleConfig.decode(readValue(buffer)!);
+        return FsCreateRequest.decode(readValue(buffer)!);
       case 142:
+        return FsSubtitleConfig.decode(readValue(buffer)!);
+      case 143:
+        return FsRotateDegrees.decode(readValue(buffer)!);
+      case 144:
         return FsTrackInfo.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -732,7 +773,6 @@ class _PigeonCodec extends StandardMessageCodec {
 
 const StandardMethodCodec pigeonMethodCodec = StandardMethodCodec(_PigeonCodec());
 
-/// fsplayer 控制接口。
 class FsPlayerApi {
   /// Constructor for [FsPlayerApi]. The [binaryMessenger] named argument is
   /// available for dependency injection. If it is left null, the default
@@ -904,23 +944,6 @@ class FsPlayerApi {
     ;
   }
 
-  Future<void> setScreenOnWhilePlaying(int playerId, bool screenOn) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setScreenOnWhilePlaying$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, screenOn]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: true,
-    )
-    ;
-  }
-
   Future<void> setOption(int playerId, FsOption option) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setOption$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -974,8 +997,8 @@ class FsPlayerApi {
     return pigeonVar_replyValue! as int;
   }
 
-  Future<bool> isPlaying(int playerId) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.isPlaying$pigeonVar_messageChannelSuffix';
+  Future<int> getPlayableDuration(int playerId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.getPlayableDuration$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
@@ -989,25 +1012,7 @@ class FsPlayerApi {
         isNullValid: false,
     )
     ;
-    return pigeonVar_replyValue! as bool;
-  }
-
-  Future<bool> isPreparing(int playerId) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.isPreparing$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
-    return pigeonVar_replyValue! as bool;
+    return pigeonVar_replyValue! as int;
   }
 
   Future<List<FsTrackInfo>> getTrackInfo(int playerId) async {
@@ -1028,14 +1033,14 @@ class FsPlayerApi {
     return (pigeonVar_replyValue! as List<Object?>).cast<FsTrackInfo>();
   }
 
-  Future<void> selectTrack(int playerId, int stream) async {
+  Future<void> selectTrack(int playerId, int index) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.selectTrack$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, stream]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, index]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -1045,14 +1050,14 @@ class FsPlayerApi {
     ;
   }
 
-  Future<void> deselectTrack(int playerId, int stream) async {
+  Future<void> deselectTrack(int playerId, int index) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.deselectTrack$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, stream]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, index]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -1273,6 +1278,24 @@ class FsPlayerApi {
     ;
   }
 
+  Future<FsRotateDegrees> getRotateDegrees(int playerId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.getRotateDegrees$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as FsRotateDegrees;
+  }
+
   Future<void> setScalingMode(int playerId, FsScalingMode mode) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setScalingMode$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1325,24 +1348,6 @@ class FsPlayerApi {
     ;
   }
 
-  Future<int> getPlayableDuration(int playerId) async {
-    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.getPlayableDuration$pigeonVar_messageChannelSuffix';
-    final pigeonVar_channel = BasicMessageChannel<Object?>(
-      pigeonVar_channelName,
-      pigeonChannelCodec,
-      binaryMessenger: pigeonVar_binaryMessenger,
-    );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId]);
-    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
-    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
-        pigeonVar_replyList,
-        pigeonVar_channelName,
-        isNullValid: false,
-    )
-    ;
-    return pigeonVar_replyValue! as int;
-  }
-
   Future<void> setSubtitlePreference(int playerId, FsSubtitleConfig config) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setSubtitlePreference$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1376,9 +1381,25 @@ class FsPlayerApi {
     )
     ;
   }
+
+  Future<void> setLogLevel(int playerId, FsLogLevel level) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setLogLevel$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, level]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
 }
 
-/// 事件通道。
 /// Returns a broadcast [Stream] of events from the `videoEvents` event channel.
 ///
 /// Each call to this method creates a new [EventChannel], so it should

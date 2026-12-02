@@ -1,8 +1,4 @@
-
-import 'fsplayer_platform_interface.dart';
-
-class Fsplayer {
-  Future<String?> getPlatformVersion() {
-    return FsplayerPlatform.instance.getPlatformVersion();
-  }
-}
+export 'package:fsplayer_platform_interface/fsplayer_platform_interface.dart';
+export 'src/fs_player.dart';
+export 'src/fs_player_controller.dart';
+export 'src/fs_player_value.dart';

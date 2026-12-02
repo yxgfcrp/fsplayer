@@ -1,10 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'fs_enums.dart';
 
+import 'fs_enums.dart';
 
 @immutable
 class FsDataSource {
-
   const FsDataSource({
     required this.uri,
     required this.sourceType,
@@ -23,36 +22,102 @@ class FsDataSource {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-          other is FsDataSource &&
-              uri == other.uri &&
-              sourceType == other.sourceType &&
-              mapEquals(httpHeaders, other.httpHeaders);
+      other is FsDataSource &&
+          uri == other.uri &&
+          sourceType == other.sourceType &&
+          mapEquals(httpHeaders, other.httpHeaders);
 
   @override
-  int get hashCode =>
-      Object.hash(uri, sourceType, Object.hashAllUnordered(httpHeaders.entries));
+  int get hashCode => Object.hash(
+    uri,
+    sourceType,
+    Object.hashAllUnordered(httpHeaders.entries),
+  );
+}
+
+/// 播放器底层内核（FFmpeg / FSPlayer）日志输出级别
+enum FsLogLevel {
+  /// 未知级别（默认初始状态，通常等价于 defaultLevel）
+  unknown,
+
+  /// 默认级别（输出基础的播放状态与关键节点日志）
+  defaultLevel,
+
+  /// 详尽级别（输出最细粒度的底层帧级、网络包与解码器流水日志，排查疑难问题时使用）
+  verbose,
+
+  /// 调试级别（输出开发调试所需的流信息、音视频同步及硬解初始化日志）
+  debug,
+
+  /// 信息级别（输出常规运行状态信息，如打开媒体源、首帧渲染等）
+  info,
+
+  /// 警告级别（仅输出潜在异常提示，如时间戳跳变、轻微丢帧或缓冲波动）
+  warn,
+
+  /// 错误级别（仅输出导致播放中断、解码失败或网络超时的错误信息，推荐线上环境使用）
+  error,
+
+  /// 致命级别（仅输出导致内核崩溃或无法恢复的严重错误）
+  fatal,
+
+  /// 静默级别（完全关闭所有底层 C/C++ 日志输出，性能开销最低）
+  silent,
+}
+
+
+/// 画面三轴旋转角度（单位：度）
+@immutable
+class FsRotateDegrees {
+  const FsRotateDegrees({this.x = 0.0, this.y = 0.0, this.z = 0.0});
+
+  /// 无旋转（默认状态）
+  static const FsRotateDegrees zero = FsRotateDegrees();
+
+  /// X 轴旋转角度（上下翻转透视）
+  final double x;
+
+  /// Y 轴旋转角度（左右镜像翻转透视）
+  final double y;
+
+  /// Z 轴旋转角度（平面顺时针旋转，如 90° / 180° / 270°）
+  final double z;
+
+  FsRotateDegrees copyWith({double? x, double? y, double? z}) {
+    return FsRotateDegrees(x: x ?? this.x, y: y ?? this.y, z: z ?? this.z);
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FsRotateDegrees && x == other.x && y == other.y && z == other.z;
+
+  @override
+  int get hashCode => Object.hash(x, y, z);
+
+  @override
+  String toString() => 'FsRotateDegrees(x: $x, y: $y, z: $z)';
 }
 
 @immutable
 class FsOption {
-
   const FsOption(this.category, this.key, this.value);
 
   /// 创建解封装格式（Format）分类配置项
   const FsOption.format(String key, Object value)
-      : this(FsOptionCategory.format, key, value);
+    : this(FsOptionCategory.format, key, value);
 
   /// 创建解码器（Codec）分类配置项
   const FsOption.codec(String key, Object value)
-      : this(FsOptionCategory.codec, key, value);
+    : this(FsOptionCategory.codec, key, value);
 
   /// 创建图像转换（Sws）分类配置项
   const FsOption.sws(String key, Object value)
-      : this(FsOptionCategory.sws, key, value);
+    : this(FsOptionCategory.sws, key, value);
 
   /// 创建播放器核心（Player）分类配置项
   const FsOption.player(String key, Object value)
-      : this(FsOptionCategory.player, key, value);
+    : this(FsOptionCategory.player, key, value);
 
   /// 参数所属分类
   final FsOptionCategory category;
@@ -66,19 +131,17 @@ class FsOption {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-          other is FsOption &&
-              category == other.category &&
-              key == other.key &&
-              value == other.value;
+      other is FsOption &&
+          category == other.category &&
+          key == other.key &&
+          value == other.value;
 
   @override
   int get hashCode => Object.hash(category, key, value);
 }
 
-
 @immutable
 class FsCreationOptions {
-
   const FsCreationOptions({
     required this.dataSource,
     this.autoPlay = false,
@@ -101,37 +164,19 @@ class FsCreationOptions {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-          other is FsCreationOptions &&
-              dataSource == other.dataSource &&
-              autoPlay == other.autoPlay &&
-              listEquals(options, other.options) &&
-              viewType == other.viewType;
+      other is FsCreationOptions &&
+          dataSource == other.dataSource &&
+          autoPlay == other.autoPlay &&
+          listEquals(options, other.options) &&
+          viewType == other.viewType;
 
   @override
   int get hashCode =>
       Object.hash(dataSource, autoPlay, Object.hashAll(options), viewType);
 }
 
-
-@immutable
-class FsVideoViewOptions {
-
-  const FsVideoViewOptions({
-    required this.playerId,
-    this.viewType = FsVideoViewType.textureView,
-  });
-
-  /// 原生播放器唯一标识 ID
-  final int playerId;
-
-  /// 画面渲染视图类型
-  final FsVideoViewType viewType;
-}
-
-
 @immutable
 class FsTrackInfo {
-
   const FsTrackInfo({
     required this.index,
     required this.trackType,
@@ -151,7 +196,6 @@ class FsTrackInfo {
 
   /// 轨道类型
   final FsTrackType trackType;
-
 
   /// 语言代码（如 `eng`、`chi`、`jpn`）
   final String? language;
@@ -176,14 +220,10 @@ class FsTrackInfo {
 
   /// 音频轨声道数（如 `2` 表示双声道，`6` 表示 5.1 声道）
   final int? channelCount;
-
 }
-
-
 
 @immutable
 class FsSubtitleConfig {
-
   const FsSubtitleConfig({
     this.scale = 1.0,
     this.bottomMargin = 0.05,
@@ -228,10 +268,8 @@ class FsSubtitleConfig {
   final String fontsDir;
 }
 
-
 @immutable
 class FsVideoEvent {
-
   const FsVideoEvent({
     required this.playerId,
     required this.eventType,

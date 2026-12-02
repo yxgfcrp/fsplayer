@@ -95,6 +95,20 @@ packages:
       relative: true
     source: path
     version: "0.0.1"
+  fsplayer_android:
+    dependency: transitive
+    description:
+      path: "../packages/fsplayer_android"
+      relative: true
+    source: path
+    version: "0.0.1"
+  fsplayer_platform_interface:
+    dependency: transitive
+    description:
+      path: "../packages/fsplayer_platform_interface"
+      relative: true
+    source: path
+    version: "0.0.1"
   fuchsia_remote_debug_protocol:
     dependency: transitive
     description: flutter

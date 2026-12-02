@@ -212,12 +212,26 @@ enum class FsSourceType(val raw: Int) {
   }
 }
 
-/**
- * 播放状态，对应 FSPlayer 的 MP_STATE_*。
- * 注意：Android 的 playbackScheduleFromState() 里 MP_STATE_END(9) 会被
- * 归一化成 PLAYBACK_SCHEDULE_STOPPED(7)，对外通知里不会出现独立的 end。
- * 因此这里不保留 end，原生实现层用 FsPlaybackState.fromValue(9) → stopped。
- */
+enum class FsLogLevel(val raw: Int) {
+  UNKNOWN(0),
+  DEFAULT_LEVEL(1),
+  VERBOSE(2),
+  DEBUG(3),
+  INFO(4),
+  WARN(5),
+  ERROR(6),
+  FATAL(7),
+  SILENT(8);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): FsLogLevel? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 enum class FsPlaybackState(val raw: Int) {
   IDLE(0),
   INITIALIZED(1),
@@ -252,7 +266,6 @@ enum class FsVideoViewType(val raw: Int) {
   }
 }
 
-/** 轨道类型，对应 ITrackInfo 的 MEDIA_TRACK_TYPE_*。 */
 enum class FsTrackType(val raw: Int) {
   UNKNOWN(0),
   VIDEO(1),
@@ -270,7 +283,6 @@ enum class FsTrackType(val raw: Int) {
   }
 }
 
-/** 画面缩放模式，对应 FSPlayer 的 FS_SCALING_MODE_*。 */
 enum class FsScalingMode(val raw: Int) {
   ASPECT_FIT(0),
   ASPECT_FILL(1),
@@ -285,7 +297,6 @@ enum class FsScalingMode(val raw: Int) {
   }
 }
 
-/** 音频声道，对应 FSPlayer 的 AUDIO_CHANNEL_*。 */
 enum class FsAudioChannel(val raw: Int) {
   STEREO(0),
   RIGHT(1),
@@ -300,7 +311,6 @@ enum class FsAudioChannel(val raw: Int) {
   }
 }
 
-/** 截屏类型，对应 FSPlayer 的 FS_SNAPSHOT_TYPE_*。 */
 enum class FsSnapshotType(val raw: Int) {
   ORIGIN(0),
   SCREEN(1),
@@ -316,10 +326,6 @@ enum class FsSnapshotType(val raw: Int) {
   }
 }
 
-/**
- * 选项类别，和 Android 的 OPT_CATEGORY_* 对齐。
- * FORMAT=1, CODEC=2, SWS=3, PLAYER=4
- */
 enum class FsOptionCategory(val raw: Int) {
   FORMAT(0),
   CODEC(1),
@@ -335,14 +341,6 @@ enum class FsOptionCategory(val raw: Int) {
   }
 }
 
-/**
- * 对齐 FSPlayer.java 的 EventHandler：
- * - MEDIA_PREPARED / MEDIA_PLAYBACK_COMPLETE / MEDIA_BUFFERING_UPDATE /
- *   MEDIA_SEEK_COMPLETE / MEDIA_SET_VIDEO_SIZE / MEDIA_TIMED_TEXT /
- *   MEDIA_ERROR / MEDIA_SET_VIDEO_SAR
- * - MEDIA_INFO 的 arg1 子类型：VIDEO_RENDERING_START / BUFFERING_START /
- *   BUFFERING_END / PLAYBACK_STATE_CHANGED / AFTER_SEEK_FIRST_FRAME
- */
 enum class FsVideoEventType(val raw: Int) {
   INITIALIZED(0),
   COMPLETED(1),
@@ -412,44 +410,21 @@ data class FsOption (
   }
 }
 
-/**
- * 字段与 FSPlayer.java EventHandler 的对应关系：
- * - initialized:           durationMs, loadState
- * - videoSizeChanged:      width/height（SIZE）或 sarNum/sarDen（SAR）
- * - bufferingUpdate:       percent（源码只给百分比，没有区间列表）
- * - bufferingStart/End:    loadState（LOAD_STATE_* 位掩码）
- * - playbackStateChanged:  playbackState
- * - videoRenderingStart:   firstFrameCostMs
- * - afterSeekFirstFrame:   seekFirstFrameCostMs
- * - timedText:             text
- * - error:                 what, extra
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
 data class FsVideoEvent (
   val playerId: Long,
   val eventType: FsVideoEventType,
-  /** initialized 时有效，来自 getDuration()。 */
   val durationMs: Long? = null,
-  /** videoSizeChanged（SIZE）时有效。 */
   val width: Long? = null,
   val height: Long? = null,
-  /** videoSizeChanged（SAR）时有效。 */
   val sarNum: Long? = null,
   val sarDen: Long? = null,
-  /** bufferingUpdate 时有效，百分比 0~100。 */
   val percent: Long? = null,
-  /** playbackStateChanged 时有效，PLAYBACK_SCHEDULE_*。 */
   val playbackState: FsPlaybackState? = null,
-  /** bufferingStart / bufferingEnd / initialized 时有效，LOAD_STATE_* 位掩码。 */
   val loadState: Long? = null,
-  /** videoRenderingStart 时有效，首帧耗时 ms。 */
   val firstFrameCostMs: Long? = null,
-  /** afterSeekFirstFrame 时有效，seek 后首帧耗时 ms。 */
   val seekFirstFrameCostMs: Long? = null,
-  /** timedText 时有效，字幕文本。 */
   val text: String? = null,
-  /** error 时有效，MEDIA_ERROR 的 what / extra。 */
   val what: Long? = null,
   val extra: Long? = null
 )
@@ -658,11 +633,52 @@ data class FsSubtitleConfig (
   }
 }
 
-/**
- * 轨道信息。
- *
- * Generated class from Pigeon that represents data sent in messages.
- */
+/** Generated class from Pigeon that represents data sent in messages. */
+data class FsRotateDegrees (
+  val x: Double,
+  val y: Double,
+  val z: Double
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): FsRotateDegrees {
+      val x = pigeonVar_list[0] as Double
+      val y = pigeonVar_list[1] as Double
+      val z = pigeonVar_list[2] as Double
+      return FsRotateDegrees(x, y, z)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      x,
+      y,
+      z,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as FsRotateDegrees
+    return FsPlayerApiPigeonUtils.deepEquals(this.x, other.x) && FsPlayerApiPigeonUtils.deepEquals(this.y, other.y) && FsPlayerApiPigeonUtils.deepEquals(this.z, other.z)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.x)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.y)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.z)
+    return result
+  }
+  override fun toString(): String {
+    return "FsRotateDegrees(x=$x, y=$y, z=$z)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
 data class FsTrackInfo (
   val index: Long,
   val trackType: FsTrackType,
@@ -744,65 +760,75 @@ private open class FsPlayerApiPigeonCodec : StandardMessageCodec() {
       }
       130.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsPlaybackState.ofRaw(it.toInt())
+          FsLogLevel.ofRaw(it.toInt())
         }
       }
       131.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsVideoViewType.ofRaw(it.toInt())
+          FsPlaybackState.ofRaw(it.toInt())
         }
       }
       132.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsTrackType.ofRaw(it.toInt())
+          FsVideoViewType.ofRaw(it.toInt())
         }
       }
       133.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsScalingMode.ofRaw(it.toInt())
+          FsTrackType.ofRaw(it.toInt())
         }
       }
       134.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsAudioChannel.ofRaw(it.toInt())
+          FsScalingMode.ofRaw(it.toInt())
         }
       }
       135.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsSnapshotType.ofRaw(it.toInt())
+          FsAudioChannel.ofRaw(it.toInt())
         }
       }
       136.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsOptionCategory.ofRaw(it.toInt())
+          FsSnapshotType.ofRaw(it.toInt())
         }
       }
       137.toByte() -> {
         (readValue(buffer) as Long?)?.let {
-          FsVideoEventType.ofRaw(it.toInt())
+          FsOptionCategory.ofRaw(it.toInt())
         }
       }
       138.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          FsOption.fromList(it)
+        (readValue(buffer) as Long?)?.let {
+          FsVideoEventType.ofRaw(it.toInt())
         }
       }
       139.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          FsVideoEvent.fromList(it)
+          FsOption.fromList(it)
         }
       }
       140.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          FsCreateRequest.fromList(it)
+          FsVideoEvent.fromList(it)
         }
       }
       141.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          FsSubtitleConfig.fromList(it)
+          FsCreateRequest.fromList(it)
         }
       }
       142.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          FsSubtitleConfig.fromList(it)
+        }
+      }
+      143.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          FsRotateDegrees.fromList(it)
+        }
+      }
+      144.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           FsTrackInfo.fromList(it)
         }
@@ -816,56 +842,64 @@ private open class FsPlayerApiPigeonCodec : StandardMessageCodec() {
         stream.write(129)
         writeValue(stream, value.raw.toLong())
       }
-      is FsPlaybackState -> {
+      is FsLogLevel -> {
         stream.write(130)
         writeValue(stream, value.raw.toLong())
       }
-      is FsVideoViewType -> {
+      is FsPlaybackState -> {
         stream.write(131)
         writeValue(stream, value.raw.toLong())
       }
-      is FsTrackType -> {
+      is FsVideoViewType -> {
         stream.write(132)
         writeValue(stream, value.raw.toLong())
       }
-      is FsScalingMode -> {
+      is FsTrackType -> {
         stream.write(133)
         writeValue(stream, value.raw.toLong())
       }
-      is FsAudioChannel -> {
+      is FsScalingMode -> {
         stream.write(134)
         writeValue(stream, value.raw.toLong())
       }
-      is FsSnapshotType -> {
+      is FsAudioChannel -> {
         stream.write(135)
         writeValue(stream, value.raw.toLong())
       }
-      is FsOptionCategory -> {
+      is FsSnapshotType -> {
         stream.write(136)
         writeValue(stream, value.raw.toLong())
       }
-      is FsVideoEventType -> {
+      is FsOptionCategory -> {
         stream.write(137)
         writeValue(stream, value.raw.toLong())
       }
-      is FsOption -> {
+      is FsVideoEventType -> {
         stream.write(138)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is FsVideoEvent -> {
+      is FsOption -> {
         stream.write(139)
         writeValue(stream, value.toList())
       }
-      is FsCreateRequest -> {
+      is FsVideoEvent -> {
         stream.write(140)
         writeValue(stream, value.toList())
       }
-      is FsSubtitleConfig -> {
+      is FsCreateRequest -> {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is FsTrackInfo -> {
+      is FsSubtitleConfig -> {
         stream.write(142)
+        writeValue(stream, value.toList())
+      }
+      is FsRotateDegrees -> {
+        stream.write(143)
+        writeValue(stream, value.toList())
+      }
+      is FsTrackInfo -> {
+        stream.write(144)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -876,11 +910,7 @@ private open class FsPlayerApiPigeonCodec : StandardMessageCodec() {
 val FsPlayerApiPigeonMethodCodec = StandardMethodCodec(FsPlayerApiPigeonCodec())
 
 
-/**
- * fsplayer 控制接口。
- *
- * Generated interface from Pigeon that represents a handler of messages from Flutter.
- */
+/** Generated interface from Pigeon that represents a handler of messages from Flutter. */
 interface FsPlayerApi {
   fun create(request: FsCreateRequest): Long?
   fun dispose(playerId: Long)
@@ -891,15 +921,13 @@ interface FsPlayerApi {
   fun setVolume(playerId: Long, left: Double, right: Double)
   fun setLooping(playerId: Long, looping: Boolean)
   fun setPlaybackSpeed(playerId: Long, speed: Double)
-  fun setScreenOnWhilePlaying(playerId: Long, screenOn: Boolean)
   fun setOption(playerId: Long, option: FsOption)
   fun getCurrentPosition(playerId: Long): Long
   fun getDuration(playerId: Long): Long
-  fun isPlaying(playerId: Long): Boolean
-  fun isPreparing(playerId: Long): Boolean
+  fun getPlayableDuration(playerId: Long): Long
   fun getTrackInfo(playerId: Long): List<FsTrackInfo>
-  fun selectTrack(playerId: Long, stream: Long)
-  fun deselectTrack(playerId: Long, stream: Long)
+  fun selectTrack(playerId: Long, index: Long)
+  fun deselectTrack(playerId: Long, index: Long)
   fun getSelectedTrack(playerId: Long, trackType: Long): Long
   suspend fun snapshot(playerId: Long, type: FsSnapshotType): ByteArray?
   fun loadThenActiveSubtitle(playerId: Long, path: String): Boolean
@@ -912,12 +940,13 @@ interface FsPlayerApi {
   fun setAudioExtraDelay(playerId: Long, delay: Double)
   fun stepToNextFrame(playerId: Long)
   fun setRotateDegrees(playerId: Long, x: Double, y: Double, z: Double)
+  fun getRotateDegrees(playerId: Long): FsRotateDegrees
   fun setScalingMode(playerId: Long, mode: FsScalingMode)
   fun getScalingMode(playerId: Long): FsScalingMode
   fun setColorPreference(playerId: Long, brightness: Double, saturation: Double, contrast: Double)
-  fun getPlayableDuration(playerId: Long): Long
   fun setSubtitlePreference(playerId: Long, config: FsSubtitleConfig)
   fun setSurfaceSize(playerId: Long, width: Long, height: Long)
+  fun setLogLevel(playerId: Long, level: FsLogLevel)
 
   companion object {
     /** The codec used by FsPlayerApi. */
@@ -1095,25 +1124,6 @@ interface FsPlayerApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setScreenOnWhilePlaying$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val playerIdArg = args[0] as Long
-            val screenOnArg = args[1] as Boolean
-            val wrapped: List<Any?> = try {
-              api.setScreenOnWhilePlaying(playerIdArg, screenOnArg)
-              listOf(null)
-            } catch (exception: Throwable) {
-              FsPlayerApiPigeonUtils.wrapError(exception)
-            }
-            reply.reply(wrapped)
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setOption$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -1167,30 +1177,13 @@ interface FsPlayerApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.isPlaying$separatedMessageChannelSuffix", codec)
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.getPlayableDuration$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val playerIdArg = args[0] as Long
             val wrapped: List<Any?> = try {
-              listOf(api.isPlaying(playerIdArg))
-            } catch (exception: Throwable) {
-              FsPlayerApiPigeonUtils.wrapError(exception)
-            }
-            reply.reply(wrapped)
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.isPreparing$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val playerIdArg = args[0] as Long
-            val wrapped: List<Any?> = try {
-              listOf(api.isPreparing(playerIdArg))
+              listOf(api.getPlayableDuration(playerIdArg))
             } catch (exception: Throwable) {
               FsPlayerApiPigeonUtils.wrapError(exception)
             }
@@ -1223,9 +1216,9 @@ interface FsPlayerApi {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val playerIdArg = args[0] as Long
-            val streamArg = args[1] as Long
+            val indexArg = args[1] as Long
             val wrapped: List<Any?> = try {
-              api.selectTrack(playerIdArg, streamArg)
+              api.selectTrack(playerIdArg, indexArg)
               listOf(null)
             } catch (exception: Throwable) {
               FsPlayerApiPigeonUtils.wrapError(exception)
@@ -1242,9 +1235,9 @@ interface FsPlayerApi {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val playerIdArg = args[0] as Long
-            val streamArg = args[1] as Long
+            val indexArg = args[1] as Long
             val wrapped: List<Any?> = try {
-              api.deselectTrack(playerIdArg, streamArg)
+              api.deselectTrack(playerIdArg, indexArg)
               listOf(null)
             } catch (exception: Throwable) {
               FsPlayerApiPigeonUtils.wrapError(exception)
@@ -1477,6 +1470,23 @@ interface FsPlayerApi {
         }
       }
       run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.getRotateDegrees$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              listOf(api.getRotateDegrees(playerIdArg))
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setScalingMode$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -1534,23 +1544,6 @@ interface FsPlayerApi {
         }
       }
       run {
-        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.getPlayableDuration$separatedMessageChannelSuffix", codec)
-        if (api != null) {
-          channel.setMessageHandler { message, reply ->
-            val args = message as List<Any?>
-            val playerIdArg = args[0] as Long
-            val wrapped: List<Any?> = try {
-              listOf(api.getPlayableDuration(playerIdArg))
-            } catch (exception: Throwable) {
-              FsPlayerApiPigeonUtils.wrapError(exception)
-            }
-            reply.reply(wrapped)
-          }
-        } else {
-          channel.setMessageHandler(null)
-        }
-      }
-      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setSubtitlePreference$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -1579,6 +1572,25 @@ interface FsPlayerApi {
             val heightArg = args[2] as Long
             val wrapped: List<Any?> = try {
               api.setSurfaceSize(playerIdArg, widthArg, heightArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setLogLevel$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val levelArg = args[1] as FsLogLevel
+            val wrapped: List<Any?> = try {
+              api.setLogLevel(playerIdArg, levelArg)
               listOf(null)
             } catch (exception: Throwable) {
               FsPlayerApiPigeonUtils.wrapError(exception)
@@ -1629,7 +1641,6 @@ class PigeonEventSink<T>(private val sink: EventChannel.EventSink) {
   }
 }
       
-/** 事件通道。 */
 /** A typed channel for communicating with the Flutter application using asynchronous event streams. */
 class VideoEventsEventChannel(messenger: BinaryMessenger, instanceName: String = "") {
   private val channel: EventChannel

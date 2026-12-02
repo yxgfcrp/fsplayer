@@ -1,8 +1,8 @@
 # fsplayer_platform_interface
 
-[`fsplayer`](https://pub.dev) 联合插件的公共平台接口层（支持 Android 与 iOS）。
+Flutter版本[`fsplayer`](https://pub.dev) 联合插件的公共平台接口层（支持 Android 与 iOS）。
 
-本包为 `fsplayer` 主包及原生端实现包（`fsplayer_android`、`fsplayer_ios`）提供统一的抽象接口、数据模型与事件协议定义，确保双端播放行为保持一致。
+本包为Flutter版本 `fsplayer` 主包及原生端实现包（`fsplayer_android`、`fsplayer_ios`）提供统一的抽象接口、数据模型与事件协议定义，确保双端播放行为保持一致。
 
 ## 核心功能
 

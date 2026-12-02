@@ -1,6 +1,7 @@
 package com.play.fsplayer_android.texture
 
 import android.content.Context
+import com.debugly.fsplayer.player.FSPlayer
 import com.play.fsplayer_android.FsCreateRequest
 import com.play.fsplayer_android.FsVideoEvent
 import com.play.fsplayer_android.FsVideoPlayer
@@ -17,29 +18,20 @@ class FsVideoTexturePlayer(
     private var lastSize: Pair<Int, Int>? = null
 
     init {
-        producer.setSize(1, 1)
-        player.setSurface(producer.surface)
-
         producer.setCallback(object : TextureRegistry.SurfaceProducer.Callback {
             override fun onSurfaceCleanup() {
                 player.setSurface(null)
             }
 
             override fun onSurfaceAvailable() {
+                lastSize?.let { (w, h) ->
+                    producer.setSize(w, h)
+                }
                 player.setSurface(producer.surface)
+
             }
         })
-
         startPrepare()
-    }
-
-    override fun onPlayerPrepared(autoPlay: Boolean) {
-        if (lastSize == null) {
-            val w = player.videoWidth.coerceAtLeast(1)
-            val h = player.videoHeight.coerceAtLeast(1)
-            setSurfaceSize(w, h)
-        }
-        super.onPlayerPrepared(autoPlay)
     }
 
     override fun setSurfaceSize(width: Int, height: Int) {
