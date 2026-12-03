@@ -5,8 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:fsplayer_android/src/platform_view_player.dart';
 import 'package:fsplayer_platform_interface/fsplayer_platform_interface.dart';
 
-import 'fs_player_api.g.dart' as pigeon;
-
 /// `fsplayer` 的 Android 平台实现类
 ///
 /// 通过 Pigeon 生成的类型安全通道与原生 `FSPlayer` 交互，
@@ -21,12 +19,11 @@ class FsPlayerAndroid extends FsPlayerPlatform {
     FsPlayerPlatform.instance = _instance!;
   }
 
-  final _api = pigeon.FsPlayerApi();
+  final _api = FsPlayerApi();
 
-  late final Stream<pigeon.FsVideoEvent> _rawEventStream = pigeon.videoEvents();
+  late final Stream<PlatformFsVideoEvent> _rawEventStream = videoEvents();
 
-  late final Stream<pigeon.FsAudioPcmEvent> _rawPcmStream = pigeon
-      .audioPcmEvents();
+  late final Stream<PlatformFsAudioPcmEvent> _rawPcmStream = audioPcmEvents();
 
   /// 存储每个播放器对应的异步事件流控制器（playerId -> StreamController）
   final _controllers = <int, StreamController<FsVideoEvent>>{};
@@ -56,7 +53,7 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   @override
   Future<int?> create(FsCreationOptions options) async {
-    final request = pigeon.FsCreateRequest(
+    final request = PlatformFsCreateRequest(
       sourceType: _toPigeonSourceType(options.dataSource.sourceType),
       uri: options.dataSource.uri,
       autoPlay: options.autoPlay,
@@ -78,23 +75,23 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
     final controller = _controllers.putIfAbsent(
       playerId,
-      () => StreamController<FsVideoEvent>.broadcast(),
+          () => StreamController<FsVideoEvent>.broadcast(),
     );
 
     _subscriptions[playerId] = _rawEventStream
         .where((event) => event.playerId == playerId)
         .listen(
           (pigeonEvent) {
-            if (!controller.isClosed) {
-              controller.add(_fromPigeonEvent(pigeonEvent));
-            }
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            if (!controller.isClosed) {
-              controller.addError(error, stackTrace);
-            }
-          },
-        );
+        if (!controller.isClosed) {
+          controller.add(_fromPigeonEvent(pigeonEvent));
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!controller.isClosed) {
+          controller.addError(error, stackTrace);
+        }
+      },
+    );
   }
 
   @override
@@ -116,12 +113,12 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
     return _pcmControllers
         .putIfAbsent(
-          playerId,
+      playerId,
           () => StreamController<FsAudioPcmEvent>.broadcast(
-            onListen: () => _startListenPcm(playerId),
-            onCancel: () => _stopListenPcm(playerId),
-          ),
-        )
+        onListen: () => _startListenPcm(playerId),
+        onCancel: () => _stopListenPcm(playerId),
+      ),
+    )
         .stream;
   }
 
@@ -135,16 +132,16 @@ class FsPlayerAndroid extends FsPlayerPlatform {
         .where((event) => event.playerId == playerId)
         .listen(
           (pigeonEvent) {
-            if (!controller.isClosed) {
-              controller.add(_fromPigeonPcmEvent(pigeonEvent));
-            }
-          },
-          onError: (Object error, StackTrace stackTrace) {
-            if (!controller.isClosed) {
-              controller.addError(error, stackTrace);
-            }
-          },
-        );
+        if (!controller.isClosed) {
+          controller.add(_fromPigeonPcmEvent(pigeonEvent));
+        }
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!controller.isClosed) {
+          controller.addError(error, stackTrace);
+        }
+      },
+    );
   }
 
   Future<void> _stopListenPcm(int playerId) async {
@@ -153,7 +150,7 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   // ==================== 类型转换辅助方法 ====================
 
-  FsAudioPcmEvent _fromPigeonPcmEvent(pigeon.FsAudioPcmEvent e) {
+  FsAudioPcmEvent _fromPigeonPcmEvent(PlatformFsAudioPcmEvent e) {
     final Int16List pcm16;
     if (e.isFlushed || e.bytes.isEmpty) {
       pcm16 = Int16List(0);
@@ -240,7 +237,7 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   @override
   Future<void> setLogLevel(int playerId, FsLogLevel level) {
-    return _api.setLogLevel(playerId, pigeon.FsLogLevel.values[level.index]);
+    return _api.setLogLevel(playerId, PlatformFsLogLevel.values[level.index]);
   }
 
   // ==================== 轨道与声道 ====================
@@ -251,18 +248,18 @@ class FsPlayerAndroid extends FsPlayerPlatform {
     return list
         .map(
           (p) => FsTrackInfo(
-            index: p.index,
-            trackType: _fromPigeonTrackType(p.trackType),
-            language: p.language,
-            codec: p.codec,
-            bitrate: p.bitrate,
-            width: p.width,
-            height: p.height,
-            frameRate: p.frameRate,
-            sampleRate: p.sampleRate,
-            channelCount: p.channelCount,
-          ),
-        )
+        index: p.index,
+        trackType: _fromPigeonTrackType(p.trackType),
+        language: p.language,
+        codec: p.codec,
+        bitrate: p.bitrate,
+        width: p.width,
+        height: p.height,
+        frameRate: p.frameRate,
+        sampleRate: p.sampleRate,
+        channelCount: p.channelCount,
+      ),
+    )
         .toList();
   }
 
@@ -276,7 +273,10 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   @override
   Future<int> getSelectedTrack(int playerId, FsTrackType trackType) =>
-      _api.getSelectedTrack(playerId, trackType.index);
+      _api.getSelectedTrack(
+        playerId,
+        _toPigeonTrackType(trackType).index,
+      );
 
   @override
   Future<void> setAudioChannel(int playerId, FsAudioChannel channel) =>
@@ -285,11 +285,7 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   @override
   Future<FsAudioChannel> getAudioChannel(int playerId) async {
     final p = await _api.getAudioChannel(playerId);
-    return switch (p) {
-      pigeon.FsAudioChannel.stereo => FsAudioChannel.stereo,
-      pigeon.FsAudioChannel.right => FsAudioChannel.right,
-      pigeon.FsAudioChannel.left => FsAudioChannel.left,
-    };
+    return _fromPigeonAudioChannel(p);
   }
 
   // ==================== fsplayer 专有功能 ====================
@@ -319,20 +315,16 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   @override
   Future<FsScalingMode> getScalingMode(int playerId) async {
     final p = await _api.getScalingMode(playerId);
-    return switch (p) {
-      pigeon.FsScalingMode.aspectFit => FsScalingMode.aspectFit,
-      pigeon.FsScalingMode.aspectFill => FsScalingMode.aspectFill,
-      pigeon.FsScalingMode.fill => FsScalingMode.fill,
-    };
+    return _fromPigeonScalingMode(p);
   }
 
   @override
   Future<void> setColorPreference(
-    int playerId, {
-    required double brightness,
-    required double saturation,
-    required double contrast,
-  }) => _api.setColorPreference(playerId, brightness, saturation, contrast);
+      int playerId, {
+        required double brightness,
+        required double saturation,
+        required double contrast,
+      }) => _api.setColorPreference(playerId, brightness, saturation, contrast);
 
   // ==================== 字幕与音画延迟 ====================
 
@@ -348,7 +340,7 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   Future<void> setSubtitlePreference(int playerId, FsSubtitleConfig config) =>
       _api.setSubtitlePreference(
         playerId,
-        pigeon.FsSubtitleConfig(
+        PlatformFsSubtitleConfig(
           scale: config.scale,
           bottomMargin: config.bottomMargin,
           forceOverride: config.forceOverride,
@@ -380,98 +372,137 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   // ==================== 类型转换辅助方法 ====================
 
-  pigeon.FsVideoViewType _toPigeonViewType(FsVideoViewType type) {
+  PlatformFsVideoViewType _toPigeonViewType(FsVideoViewType type) {
     switch (type) {
       case FsVideoViewType.textureView:
-        return pigeon.FsVideoViewType.textureView;
+        return PlatformFsVideoViewType.textureView;
       case FsVideoViewType.platformView:
-        return pigeon.FsVideoViewType.platformView;
+        return PlatformFsVideoViewType.platformView;
     }
   }
 
-  pigeon.FsOption _toPigeonOption(FsOption o) => pigeon.FsOption(
+  PlatformFsOption _toPigeonOption(FsOption o) => PlatformFsOption(
     category: _toPigeonCategory(o.category),
     key: o.key,
     value: o.value,
   );
 
-  pigeon.FsOptionCategory _toPigeonCategory(FsOptionCategory c) {
+  PlatformFsOptionCategory _toPigeonCategory(FsOptionCategory c) {
     switch (c) {
       case FsOptionCategory.format:
-        return pigeon.FsOptionCategory.format;
+        return PlatformFsOptionCategory.format;
       case FsOptionCategory.codec:
-        return pigeon.FsOptionCategory.codec;
+        return PlatformFsOptionCategory.codec;
       case FsOptionCategory.sws:
-        return pigeon.FsOptionCategory.sws;
+        return PlatformFsOptionCategory.sws;
       case FsOptionCategory.player:
-        return pigeon.FsOptionCategory.player;
+        return PlatformFsOptionCategory.player;
     }
   }
 
-  pigeon.FsSourceType _toPigeonSourceType(FsDataSourceType type) {
+  PlatformFsSourceType _toPigeonSourceType(FsDataSourceType type) {
     switch (type) {
       case FsDataSourceType.network:
-        return pigeon.FsSourceType.network;
+        return PlatformFsSourceType.network;
       case FsDataSourceType.file:
-        return pigeon.FsSourceType.file;
+        return PlatformFsSourceType.file;
       case FsDataSourceType.contentUri:
-        return pigeon.FsSourceType.contentUri;
+        return PlatformFsSourceType.contentUri;
     }
   }
 
-  FsTrackType _fromPigeonTrackType(pigeon.FsTrackType type) {
+  PlatformFsTrackType _toPigeonTrackType(FsTrackType type) {
     switch (type) {
-      case pigeon.FsTrackType.unknown:
+      case FsTrackType.unknown:
+        return PlatformFsTrackType.unknown;
+      case FsTrackType.video:
+        return PlatformFsTrackType.video;
+      case FsTrackType.audio:
+        return PlatformFsTrackType.audio;
+      case FsTrackType.timedText:
+        return PlatformFsTrackType.timedText;
+      case FsTrackType.subtitle:
+        return PlatformFsTrackType.subtitle;
+      case FsTrackType.metadata:
+        return PlatformFsTrackType.metadata;
+    }
+  }
+
+  FsTrackType _fromPigeonTrackType(PlatformFsTrackType type) {
+    switch (type) {
+      case PlatformFsTrackType.unknown:
         return FsTrackType.unknown;
-      case pigeon.FsTrackType.video:
+      case PlatformFsTrackType.video:
         return FsTrackType.video;
-      case pigeon.FsTrackType.audio:
+      case PlatformFsTrackType.audio:
         return FsTrackType.audio;
-      case pigeon.FsTrackType.subtitle:
-        return FsTrackType.subtitle;
-      case pigeon.FsTrackType.timedText:
+      case PlatformFsTrackType.timedText:
         return FsTrackType.timedText;
-      case pigeon.FsTrackType.metadata:
+      case PlatformFsTrackType.subtitle:
+        return FsTrackType.subtitle;
+      case PlatformFsTrackType.metadata:
         return FsTrackType.metadata;
     }
   }
 
-  pigeon.FsSnapshotType _toPigeonSnapshotType(FsSnapshotType t) {
+  PlatformFsSnapshotType _toPigeonSnapshotType(FsSnapshotType t) {
     switch (t) {
       case FsSnapshotType.origin:
-        return pigeon.FsSnapshotType.origin;
+        return PlatformFsSnapshotType.origin;
       case FsSnapshotType.screen:
-        return pigeon.FsSnapshotType.screen;
+        return PlatformFsSnapshotType.screen;
       case FsSnapshotType.effectOrigin:
-        return pigeon.FsSnapshotType.effectOrigin;
+        return PlatformFsSnapshotType.effectOrigin;
       case FsSnapshotType.effectSubtitleOrigin:
-        return pigeon.FsSnapshotType.effectSubtitleOrigin;
+        return PlatformFsSnapshotType.effectSubtitleOrigin;
     }
   }
 
-  pigeon.FsScalingMode _toPigeonScalingMode(FsScalingMode m) {
+  PlatformFsScalingMode _toPigeonScalingMode(FsScalingMode m) {
     switch (m) {
       case FsScalingMode.aspectFit:
-        return pigeon.FsScalingMode.aspectFit;
+        return PlatformFsScalingMode.aspectFit;
       case FsScalingMode.aspectFill:
-        return pigeon.FsScalingMode.aspectFill;
+        return PlatformFsScalingMode.aspectFill;
       case FsScalingMode.fill:
-        return pigeon.FsScalingMode.fill;
+        return PlatformFsScalingMode.fill;
     }
   }
 
-  pigeon.FsAudioChannel _toPigeonAudioChannel(FsAudioChannel c) {
+  FsScalingMode _fromPigeonScalingMode(PlatformFsScalingMode m) {
+    switch (m) {
+      case PlatformFsScalingMode.aspectFit:
+        return FsScalingMode.aspectFit;
+      case PlatformFsScalingMode.aspectFill:
+        return FsScalingMode.aspectFill;
+      case PlatformFsScalingMode.fill:
+        return FsScalingMode.fill;
+    }
+  }
+
+  PlatformFsAudioChannel _toPigeonAudioChannel(FsAudioChannel c) {
     switch (c) {
       case FsAudioChannel.stereo:
-        return pigeon.FsAudioChannel.stereo;
+        return PlatformFsAudioChannel.stereo;
       case FsAudioChannel.right:
-        return pigeon.FsAudioChannel.right;
+        return PlatformFsAudioChannel.right;
       case FsAudioChannel.left:
-        return pigeon.FsAudioChannel.left;
+        return PlatformFsAudioChannel.left;
     }
   }
 
-  FsVideoEvent _fromPigeonEvent(pigeon.FsVideoEvent e) {
+  FsAudioChannel _fromPigeonAudioChannel(PlatformFsAudioChannel c) {
+    switch (c) {
+      case PlatformFsAudioChannel.stereo:
+        return FsAudioChannel.stereo;
+      case PlatformFsAudioChannel.right:
+        return FsAudioChannel.right;
+      case PlatformFsAudioChannel.left:
+        return FsAudioChannel.left;
+    }
+  }
+
+  FsVideoEvent _fromPigeonEvent(PlatformFsVideoEvent e) {
     return FsVideoEvent(
       playerId: e.playerId,
       eventType: _fromPigeonEventType(e.eventType),
@@ -494,38 +525,40 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   }
 
   FsVideoEventType _fromPigeonEventType(
-    pigeon.FsVideoEventType type,
-  ) => switch (type) {
-    pigeon.FsVideoEventType.initialized => FsVideoEventType.initialized,
-    pigeon.FsVideoEventType.completed => FsVideoEventType.completed,
-    pigeon.FsVideoEventType.bufferingUpdate => FsVideoEventType.bufferingUpdate,
-    pigeon.FsVideoEventType.seekComplete => FsVideoEventType.seekComplete,
-    pigeon.FsVideoEventType.videoSizeChanged =>
-      FsVideoEventType.videoSizeChanged,
-    pigeon.FsVideoEventType.timedText => FsVideoEventType.timedText,
-    pigeon.FsVideoEventType.error => FsVideoEventType.error,
-    pigeon.FsVideoEventType.videoRenderingStart =>
-      FsVideoEventType.videoRenderingStart,
-    pigeon.FsVideoEventType.bufferingStart => FsVideoEventType.bufferingStart,
-    pigeon.FsVideoEventType.bufferingEnd => FsVideoEventType.bufferingEnd,
-    pigeon.FsVideoEventType.playbackStateChanged =>
-      FsVideoEventType.playbackStateChanged,
-    pigeon.FsVideoEventType.afterSeekFirstFrame =>
-      FsVideoEventType.afterSeekFirstFrame,
-    pigeon.FsVideoEventType.unknown => FsVideoEventType.unknown,
+      PlatformFsVideoEventType type,
+      ) => switch (type) {
+    PlatformFsVideoEventType.initialized => FsVideoEventType.initialized,
+    PlatformFsVideoEventType.completed => FsVideoEventType.completed,
+    PlatformFsVideoEventType.bufferingUpdate =>
+    FsVideoEventType.bufferingUpdate,
+    PlatformFsVideoEventType.seekComplete => FsVideoEventType.seekComplete,
+    PlatformFsVideoEventType.videoSizeChanged =>
+    FsVideoEventType.videoSizeChanged,
+    PlatformFsVideoEventType.timedText => FsVideoEventType.timedText,
+    PlatformFsVideoEventType.error => FsVideoEventType.error,
+    PlatformFsVideoEventType.videoRenderingStart =>
+    FsVideoEventType.videoRenderingStart,
+    PlatformFsVideoEventType.bufferingStart =>
+    FsVideoEventType.bufferingStart,
+    PlatformFsVideoEventType.bufferingEnd => FsVideoEventType.bufferingEnd,
+    PlatformFsVideoEventType.playbackStateChanged =>
+    FsVideoEventType.playbackStateChanged,
+    PlatformFsVideoEventType.afterSeekFirstFrame =>
+    FsVideoEventType.afterSeekFirstFrame,
+    PlatformFsVideoEventType.unknown => FsVideoEventType.unknown,
   };
 
-  FsPlaybackState _fromPigeonPlaybackState(pigeon.FsPlaybackState state) =>
+  FsPlaybackState _fromPigeonPlaybackState(PlatformFsPlaybackState state) =>
       switch (state) {
-        pigeon.FsPlaybackState.idle => FsPlaybackState.idle,
-        pigeon.FsPlaybackState.initialized => FsPlaybackState.initialized,
-        pigeon.FsPlaybackState.preparing => FsPlaybackState.preparing,
-        pigeon.FsPlaybackState.prepared => FsPlaybackState.prepared,
-        pigeon.FsPlaybackState.started => FsPlaybackState.started,
-        pigeon.FsPlaybackState.paused => FsPlaybackState.paused,
-        pigeon.FsPlaybackState.completed => FsPlaybackState.completed,
-        pigeon.FsPlaybackState.stopped => FsPlaybackState.stopped,
-        pigeon.FsPlaybackState.error => FsPlaybackState.error,
-        pigeon.FsPlaybackState.unknown => FsPlaybackState.unknown,
+        PlatformFsPlaybackState.idle => FsPlaybackState.idle,
+        PlatformFsPlaybackState.initialized => FsPlaybackState.initialized,
+        PlatformFsPlaybackState.preparing => FsPlaybackState.preparing,
+        PlatformFsPlaybackState.prepared => FsPlaybackState.prepared,
+        PlatformFsPlaybackState.started => FsPlaybackState.started,
+        PlatformFsPlaybackState.paused => FsPlaybackState.paused,
+        PlatformFsPlaybackState.completed => FsPlaybackState.completed,
+        PlatformFsPlaybackState.stopped => FsPlaybackState.stopped,
+        PlatformFsPlaybackState.error => FsPlaybackState.error,
+        PlatformFsPlaybackState.unknown => FsPlaybackState.unknown,
       };
 }

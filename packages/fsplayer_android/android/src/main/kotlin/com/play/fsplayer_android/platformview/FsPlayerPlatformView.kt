@@ -4,7 +4,7 @@ import android.content.Context
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
-import com.play.fsplayer_android.FsVideoPlayer
+import com.play.fsplayer_android.croe.FsVideoPlayer
 import io.flutter.plugin.platform.PlatformView
 
 class FsPlayerPlatformView(

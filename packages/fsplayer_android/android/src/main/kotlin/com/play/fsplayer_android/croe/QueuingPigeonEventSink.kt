@@ -1,7 +1,8 @@
-package com.play.fsplayer_android
+package com.play.fsplayer_android.croe
 
 import android.os.Handler
 import android.os.Looper
+import com.play.fsplayer_android.PigeonEventSink
 
 class QueuingPigeonEventSink<T> {
     private var delegate: PigeonEventSink<T>? = null

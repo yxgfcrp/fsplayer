@@ -1,18 +1,17 @@
-
-
 import 'package:pigeon/pigeon.dart';
 
 @ConfigurePigeon(
   PigeonOptions(
     dartOut: 'lib/src/fs_player_api.g.dart',
-    kotlinOut:
-        'android/src/main/kotlin/com/play/fsplayer_android/FsPlayerApi.g.kt',
+    kotlinOut: '../fsplayer_android/android/src/main/kotlin/com/play/fsplayer_android/FsPlayerApi.g.kt',
     kotlinOptions: KotlinOptions(package: 'com.play.fsplayer_android'),
+    // swiftOut: '../fs_player_ios/ios/Classes/FsPlayerApi.g.swift',
+    // swiftOptions: SwiftOptions(),
   ),
 )
-enum FsSourceType { network, file, contentUri }
+enum PlatformFsSourceType { file, contentUri, network }
 
-enum FsLogLevel {
+enum PlatformFsLogLevel {
   unknown,
   defaultLevel,
   verbose,
@@ -24,7 +23,8 @@ enum FsLogLevel {
   silent,
 }
 
-enum FsPlaybackState {
+enum PlatformFsPlaybackState {
+  unknown,
   idle,
   initialized,
   preparing,
@@ -34,47 +34,62 @@ enum FsPlaybackState {
   completed,
   stopped,
   error,
-  unknown,
 }
 
-enum FsVideoViewType { textureView, platformView }
+enum PlatformFsVideoViewType { textureView, platformView }
 
-enum FsTrackType { unknown, video, audio, subtitle, timedText, metadata }
+enum PlatformFsTrackType {
+  unknown,
+  video,
+  audio,
+  timedText,
+  subtitle,
+  metadata,
+}
 
-enum FsScalingMode { aspectFit, aspectFill, fill }
+enum PlatformFsScalingMode { aspectFit, aspectFill, fill }
 
-enum FsAudioChannel { stereo, right, left }
+enum PlatformFsAudioChannel { stereo, right, left }
 
-enum FsSnapshotType { origin, screen, effectOrigin, effectSubtitleOrigin }
+enum PlatformFsSnapshotType {
+  origin,
+  screen,
+  effectOrigin,
+  effectSubtitleOrigin,
+}
 
-enum FsOptionCategory { format, codec, sws, player }
+enum PlatformFsOptionCategory { format, codec, sws, player }
 
-class FsOption {
-  FsOption({required this.category, required this.key, required this.value});
+class PlatformFsOption {
+  PlatformFsOption({
+    required this.category,
+    required this.key,
+    required this.value,
+  });
 
   String key;
   Object value;
-  FsOptionCategory category;
+  PlatformFsOptionCategory category;
 }
 
-enum FsVideoEventType {
+enum PlatformFsVideoEventType {
   initialized,
   completed,
   bufferingUpdate,
-  seekComplete,
-  videoSizeChanged,
-  timedText,
-  error,
-  videoRenderingStart,
   bufferingStart,
   bufferingEnd,
+  seekComplete,
+  videoSizeChanged,
   playbackStateChanged,
+  videoRenderingStart,
   afterSeekFirstFrame,
+  timedText,
+  error,
   unknown,
 }
 
-class FsVideoEvent {
-  FsVideoEvent({
+class PlatformFsVideoEvent {
+  PlatformFsVideoEvent({
     required this.playerId,
     required this.eventType,
     this.durationMs,
@@ -93,14 +108,14 @@ class FsVideoEvent {
   });
 
   int playerId;
-  FsVideoEventType eventType;
+  PlatformFsVideoEventType eventType;
   int? durationMs;
   int? width;
   int? height;
   int? sarNum;
   int? sarDen;
   int? percent;
-  FsPlaybackState? playbackState;
+  PlatformFsPlaybackState? playbackState;
   int? loadState;
   int? firstFrameCostMs;
   int? seekFirstFrameCostMs;
@@ -109,14 +124,15 @@ class FsVideoEvent {
   int? extra;
 }
 
-class FsAudioPcmEvent {
-  FsAudioPcmEvent({
+class PlatformFsAudioPcmEvent {
+  PlatformFsAudioPcmEvent({
     required this.playerId,
     required this.bytes,
     required this.sampleRate,
     required this.channels,
     required this.isFlushed,
   });
+
   int playerId;
   Uint8List bytes;
   int sampleRate;
@@ -124,27 +140,26 @@ class FsAudioPcmEvent {
   bool isFlushed;
 }
 
-
-class FsCreateRequest {
-  FsCreateRequest({
+class PlatformFsCreateRequest {
+  PlatformFsCreateRequest({
     required this.uri,
     required this.sourceType,
     this.autoPlay = false,
     this.options = const [],
-    this.viewType = FsVideoViewType.textureView,
+    this.viewType = PlatformFsVideoViewType.textureView,
     this.httpHeaders = const <String, String>{},
   });
 
   String uri;
   bool autoPlay;
-  List<FsOption> options;
-  FsSourceType sourceType;
-  FsVideoViewType viewType;
+  List<PlatformFsOption> options;
+  PlatformFsSourceType sourceType;
+  PlatformFsVideoViewType viewType;
   Map<String, String> httpHeaders;
 }
 
-class FsSubtitleConfig {
-  FsSubtitleConfig({
+class PlatformFsSubtitleConfig {
+  PlatformFsSubtitleConfig({
     this.scale = 1.0,
     this.bottomMargin = 0.025,
     this.forceOverride = 0,
@@ -169,16 +184,16 @@ class FsSubtitleConfig {
   String fontsDir;
 }
 
-class FsRotateDegrees {
-  FsRotateDegrees({required this.x, required this.y, required this.z});
+class PlatformFsRotateDegrees {
+  PlatformFsRotateDegrees({required this.x, required this.y, required this.z});
 
   double x;
   double y;
   double z;
 }
 
-class FsTrackInfo {
-  FsTrackInfo({
+class PlatformFsTrackInfo {
+  PlatformFsTrackInfo({
     required this.index,
     required this.trackType,
     this.language,
@@ -192,7 +207,6 @@ class FsTrackInfo {
   });
 
   int index;
-  FsTrackType trackType;
   String? language;
   String? codec;
   int? bitrate;
@@ -201,11 +215,12 @@ class FsTrackInfo {
   double? frameRate;
   int? sampleRate;
   int? channelCount;
+  PlatformFsTrackType trackType;
 }
 
 @HostApi()
 abstract class FsPlayerApi {
-  int? create(FsCreateRequest request);
+  int? create(PlatformFsCreateRequest request);
 
   void dispose(int playerId);
 
@@ -223,7 +238,7 @@ abstract class FsPlayerApi {
 
   void setPlaybackSpeed(int playerId, double speed);
 
-  void setOption(int playerId, FsOption option);
+  void setOption(int playerId, PlatformFsOption option);
 
   int getCurrentPosition(int playerId);
 
@@ -231,7 +246,7 @@ abstract class FsPlayerApi {
 
   int getPlayableDuration(int playerId);
 
-  List<FsTrackInfo> getTrackInfo(int playerId);
+  List<PlatformFsTrackInfo> getTrackInfo(int playerId);
 
   void selectTrack(int playerId, int index);
 
@@ -240,7 +255,7 @@ abstract class FsPlayerApi {
   int getSelectedTrack(int playerId, int trackType);
 
   @async
-  Uint8List? snapshot(int playerId, FsSnapshotType type);
+  Uint8List? snapshot(int playerId, PlatformFsSnapshotType type);
 
   bool loadThenActiveSubtitle(int playerId, String path);
 
@@ -248,9 +263,9 @@ abstract class FsPlayerApi {
 
   int addOnlyExternalSubtitles(int playerId, List<String> paths);
 
-  void setAudioChannel(int playerId, FsAudioChannel channel);
+  void setAudioChannel(int playerId, PlatformFsAudioChannel channel);
 
-  FsAudioChannel getAudioChannel(int playerId);
+  PlatformFsAudioChannel getAudioChannel(int playerId);
 
   double getSubtitleExtraDelay(int playerId);
 
@@ -264,11 +279,11 @@ abstract class FsPlayerApi {
 
   void setRotateDegrees(int playerId, double x, double y, double z);
 
-  FsRotateDegrees getRotateDegrees(int playerId);
+  PlatformFsRotateDegrees getRotateDegrees(int playerId);
 
-  void setScalingMode(int playerId, FsScalingMode mode);
+  void setScalingMode(int playerId, PlatformFsScalingMode mode);
 
-  FsScalingMode getScalingMode(int playerId);
+  PlatformFsScalingMode getScalingMode(int playerId);
 
   void setColorPreference(
     int playerId,
@@ -277,18 +292,18 @@ abstract class FsPlayerApi {
     double contrast,
   );
 
-  void setSubtitlePreference(int playerId, FsSubtitleConfig config);
+  void setSubtitlePreference(int playerId, PlatformFsSubtitleConfig config);
 
   void setSurfaceSize(int playerId, int width, int height);
 
-  void setLogLevel(int playerId, FsLogLevel level);
+  void setLogLevel(int playerId, PlatformFsLogLevel level);
 
   void setAudioPcmEnabled(int playerId, bool enabled);
 }
 
 @EventChannelApi()
 abstract class FsPlayerEventChannel {
-  FsVideoEvent videoEvents();
+  PlatformFsVideoEvent videoEvents();
 
-  FsAudioPcmEvent audioPcmEvents();
+  PlatformFsAudioPcmEvent audioPcmEvents();
 }

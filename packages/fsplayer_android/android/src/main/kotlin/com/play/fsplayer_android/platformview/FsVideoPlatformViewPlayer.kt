@@ -1,19 +1,19 @@
 package com.play.fsplayer_android.platformview
 
 import android.content.Context
-import android.view.SurfaceHolder
-import com.play.fsplayer_android.FsAudioPcmEvent
-import com.play.fsplayer_android.FsCreateRequest
-import com.play.fsplayer_android.FsVideoEvent
-import com.play.fsplayer_android.FsVideoPlayer
-import com.play.fsplayer_android.QueuingPigeonEventSink
+
+import com.play.fsplayer_android.croe.FsVideoPlayer
+import com.play.fsplayer_android.PlatformFsAudioPcmEvent
+import com.play.fsplayer_android.PlatformFsCreateRequest
+import com.play.fsplayer_android.PlatformFsVideoEvent
+import com.play.fsplayer_android.croe.QueuingPigeonEventSink
 
 class FsVideoPlatformViewPlayer(
     context: Context,
     playerId: Long,
-    queuingSink: QueuingPigeonEventSink<FsVideoEvent>,
-    pcmQueuingSink: QueuingPigeonEventSink<FsAudioPcmEvent>,
-    request: FsCreateRequest,
+    queuingSink: QueuingPigeonEventSink<PlatformFsVideoEvent>,
+    pcmQueuingSink: QueuingPigeonEventSink<PlatformFsAudioPcmEvent>,
+    request: PlatformFsCreateRequest,
 ) : FsVideoPlayer(context, playerId, queuingSink, pcmQueuingSink,request) {
 
     init {

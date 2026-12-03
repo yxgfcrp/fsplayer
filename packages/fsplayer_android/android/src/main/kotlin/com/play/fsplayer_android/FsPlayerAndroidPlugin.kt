@@ -1,7 +1,10 @@
 package com.play.fsplayer_android
 
 import android.content.Context
-import android.util.Log
+import com.play.fsplayer_android.croe.FsVideoPlayer
+import com.play.fsplayer_android.croe.QueuingPigeonEventSink
+
+
 import com.play.fsplayer_android.platformview.FsPlayerViewFactory
 import com.play.fsplayer_android.platformview.FsVideoPlatformViewPlayer
 import com.play.fsplayer_android.texture.FsVideoTexturePlayer
@@ -18,9 +21,9 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
     private lateinit var textureRegistry: TextureRegistry
 
     private val players = ConcurrentHashMap<Long, FsVideoPlayer>()
-    private val queuingSink = QueuingPigeonEventSink<FsVideoEvent>()
+    private val queuingSink = QueuingPigeonEventSink<PlatformFsVideoEvent>()
+    private val pcmQueuingSink = QueuingPigeonEventSink<PlatformFsAudioPcmEvent>()
 
-    private val pcmQueuingSink = QueuingPigeonEventSink<FsAudioPcmEvent>()
     private var nextPlatformViewId = 100_000L
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -28,7 +31,6 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         textureRegistry = binding.textureRegistry
         FsPlayerApi.setUp(binding.binaryMessenger, this)
 
-        // 注册 PlatformView 工厂（对应 Dart 端 AndroidView）
         binding.platformViewRegistry.registerViewFactory(
             "com.play.fsplayer/video_view",
             FsPlayerViewFactory(this)
@@ -37,7 +39,7 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         VideoEventsStreamHandler.register(
             binding.binaryMessenger,
             object : VideoEventsStreamHandler() {
-                override fun onListen(p0: Any?, sink: PigeonEventSink<FsVideoEvent>) {
+                override fun onListen(p0: Any?, sink: PigeonEventSink<PlatformFsVideoEvent>) {
                     queuingSink.setDelegate(sink)
                 }
 
@@ -47,17 +49,15 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
             }
         )
 
-
         AudioPcmEventsStreamHandler.register(
             binding.binaryMessenger,
             object : AudioPcmEventsStreamHandler() {
-                override fun onListen(p0: Any?, sink: PigeonEventSink<FsAudioPcmEvent>) {
+                override fun onListen(p0: Any?, sink: PigeonEventSink<PlatformFsAudioPcmEvent>) {
                     pcmQueuingSink.setDelegate(sink)
                 }
 
                 override fun onCancel(p0: Any?) {
                     pcmQueuingSink.setDelegate(null)
-                    // Dart 侧取消所有订阅后，自动关闭所有播放器的底层 PCM 采集并清空队列，防内存泄漏
                     players.values.forEach { it.setAudioPcmEnabled(false) }
                     pcmQueuingSink.clearIf { true }
                 }
@@ -73,15 +73,15 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
 
     internal fun getVideoPlayer(playerId: Long): FsVideoPlayer? = players[playerId]
 
-    override fun create(request: FsCreateRequest): Long? {
+    override fun create(request: PlatformFsCreateRequest): Long? {
         return try {
             val vp = when (request.viewType) {
-                FsVideoViewType.PLATFORM_VIEW -> {
+                PlatformFsVideoViewType.PLATFORM_VIEW -> {
                     val id = nextPlatformViewId++
                     FsVideoPlatformViewPlayer(context, id, queuingSink, pcmQueuingSink, request)
                 }
 
-                FsVideoViewType.TEXTURE_VIEW -> {
+                PlatformFsVideoViewType.TEXTURE_VIEW -> {
                     val producer = textureRegistry.createSurfaceProducer()
                     FsVideoTexturePlayer(context, producer, queuingSink, pcmQueuingSink, request)
                 }
@@ -128,8 +128,7 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.player?.speed = speed.toFloat()
     }
 
-
-    override fun setOption(playerId: Long, option: FsOption) {
+    override fun setOption(playerId: Long, option: PlatformFsOption) {
         players[playerId]?.applyOption(option)
     }
 
@@ -141,10 +140,12 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
     override fun getDuration(playerId: Long): Long =
         players[playerId]?.player?.duration ?: 0L
 
+    override fun getPlayableDuration(playerId: Long): Long =
+        players[playerId]?.player?.playableDuration ?: 0L
 
     // ========== 轨道信息 ==========
 
-    override fun getTrackInfo(playerId: Long): List<FsTrackInfo> =
+    override fun getTrackInfo(playerId: Long): List<PlatformFsTrackInfo> =
         players[playerId]?.getTrackInfo() ?: emptyList()
 
     override fun selectTrack(playerId: Long, index: Long) {
@@ -162,7 +163,7 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
 
     override suspend fun snapshot(
         playerId: Long,
-        type: FsSnapshotType
+        type: PlatformFsSnapshotType
     ): ByteArray? = withContext(Dispatchers.IO) {
         players[playerId]?.takeSnapshot(type)
     }
@@ -171,7 +172,7 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.player?.stepToNextFrame()
     }
 
-    override fun setLogLevel(playerId: Long, level: FsLogLevel) {
+    override fun setLogLevel(playerId: Long, level: PlatformFsLogLevel) {
         players[playerId]?.setLogLevel(level)
     }
 
@@ -179,27 +180,25 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.setAudioPcmEnabled(enabled)
     }
 
-
     override fun setRotateDegrees(playerId: Long, x: Double, y: Double, z: Double) {
         players[playerId]?.player?.setRotateDegrees(x.toFloat(), y.toFloat(), z.toFloat())
     }
 
-
-    override fun getRotateDegrees(playerId: Long): FsRotateDegrees {
+    override fun getRotateDegrees(playerId: Long): PlatformFsRotateDegrees {
         val p = players[playerId]?.player
-        return FsRotateDegrees(
+        return PlatformFsRotateDegrees(
             x = p?.xRotateDegrees?.toDouble() ?: 0.0,
             y = p?.yRotateDegrees?.toDouble() ?: 0.0,
             z = p?.zRotateDegrees?.toDouble() ?: 0.0
         )
     }
 
-    override fun setScalingMode(playerId: Long, mode: FsScalingMode) {
+    override fun setScalingMode(playerId: Long, mode: PlatformFsScalingMode) {
         players[playerId]?.setScalingMode(mode)
     }
 
-    override fun getScalingMode(playerId: Long): FsScalingMode =
-        players[playerId]?.getScalingMode() ?: FsScalingMode.ASPECT_FIT
+    override fun getScalingMode(playerId: Long): PlatformFsScalingMode =
+        players[playerId]?.getScalingMode() ?: PlatformFsScalingMode.ASPECT_FIT
 
     override fun setColorPreference(
         playerId: Long,
@@ -228,10 +227,7 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
     override fun getAudioExtraDelay(playerId: Long): Double =
         players[playerId]?.player?.audioExtraDelay?.toDouble() ?: 0.0
 
-    override fun getPlayableDuration(playerId: Long): Long =
-        players[playerId]?.player?.playableDuration ?: 0L
-
-    override fun setSubtitlePreference(playerId: Long, config: FsSubtitleConfig) {
+    override fun setSubtitlePreference(playerId: Long, config: PlatformFsSubtitleConfig) {
         players[playerId]?.setSubtitlePreference(config)
     }
 
@@ -248,10 +244,10 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
     override fun addOnlyExternalSubtitles(playerId: Long, paths: List<String>): Long =
         players[playerId]?.player?.addOnlyExternalSubtitles(paths.toTypedArray())?.toLong() ?: -1L
 
-    override fun setAudioChannel(playerId: Long, channel: FsAudioChannel) {
+    override fun setAudioChannel(playerId: Long, channel: PlatformFsAudioChannel) {
         players[playerId]?.setAudioChannel(channel)
     }
 
-    override fun getAudioChannel(playerId: Long): FsAudioChannel =
-        players[playerId]?.getAudioChannel() ?: FsAudioChannel.STEREO
+    override fun getAudioChannel(playerId: Long): PlatformFsAudioChannel =
+        players[playerId]?.getAudioChannel() ?: PlatformFsAudioChannel.STEREO
 }

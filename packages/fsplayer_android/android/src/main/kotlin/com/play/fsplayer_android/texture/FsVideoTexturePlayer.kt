@@ -1,20 +1,19 @@
 package com.play.fsplayer_android.texture
 
 import android.content.Context
-import com.debugly.fsplayer.player.FSPlayer
-import com.play.fsplayer_android.FsAudioPcmEvent
-import com.play.fsplayer_android.FsCreateRequest
-import com.play.fsplayer_android.FsVideoEvent
-import com.play.fsplayer_android.FsVideoPlayer
-import com.play.fsplayer_android.QueuingPigeonEventSink
+import com.play.fsplayer_android.croe.FsVideoPlayer
+import com.play.fsplayer_android.PlatformFsAudioPcmEvent
+import com.play.fsplayer_android.PlatformFsCreateRequest
+import com.play.fsplayer_android.PlatformFsVideoEvent
+import com.play.fsplayer_android.croe.QueuingPigeonEventSink
 import io.flutter.view.TextureRegistry
 
 class FsVideoTexturePlayer(
     context: Context,
     private val producer: TextureRegistry.SurfaceProducer,
-    queuingSink: QueuingPigeonEventSink<FsVideoEvent>,
-    pcmQueuingSink: QueuingPigeonEventSink<FsAudioPcmEvent>,
-    request: FsCreateRequest,
+    queuingSink: QueuingPigeonEventSink<PlatformFsVideoEvent>,
+    pcmQueuingSink: QueuingPigeonEventSink<PlatformFsAudioPcmEvent>,
+    request: PlatformFsCreateRequest,
 ) : FsVideoPlayer(context, producer.id(), queuingSink, pcmQueuingSink, request) {
 
     private var lastSize: Pair<Int, Int>? = null
