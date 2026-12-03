@@ -2,6 +2,7 @@ package com.play.fsplayer_android.texture
 
 import android.content.Context
 import com.debugly.fsplayer.player.FSPlayer
+import com.play.fsplayer_android.FsAudioPcmEvent
 import com.play.fsplayer_android.FsCreateRequest
 import com.play.fsplayer_android.FsVideoEvent
 import com.play.fsplayer_android.FsVideoPlayer
@@ -12,8 +13,9 @@ class FsVideoTexturePlayer(
     context: Context,
     private val producer: TextureRegistry.SurfaceProducer,
     queuingSink: QueuingPigeonEventSink<FsVideoEvent>,
+    pcmQueuingSink: QueuingPigeonEventSink<FsAudioPcmEvent>,
     request: FsCreateRequest,
-) : FsVideoPlayer(context, producer.id(), queuingSink, request) {
+) : FsVideoPlayer(context, producer.id(), queuingSink, pcmQueuingSink, request) {
 
     private var lastSize: Pair<Int, Int>? = null
 

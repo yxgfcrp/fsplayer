@@ -19,6 +19,10 @@ class QueuingPigeonEventSink<T> {
     fun success(event: T) {
         synchronized(eventQueue) {
             if (done) return
+            // 防止高频流（如 PCM）在无监听者时无限积压导致 OOM
+            if (delegate == null && eventQueue.size >= 50) {
+                eventQueue.removeFirst()
+            }
             eventQueue.addLast(event)
         }
         maybeFlush()

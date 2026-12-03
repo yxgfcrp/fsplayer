@@ -504,6 +504,59 @@ data class FsVideoEvent (
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
+data class FsAudioPcmEvent (
+  val playerId: Long,
+  val bytes: ByteArray,
+  val sampleRate: Long,
+  val channels: Long,
+  val isFlushed: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): FsAudioPcmEvent {
+      val playerId = pigeonVar_list[0] as Long
+      val bytes = pigeonVar_list[1] as ByteArray
+      val sampleRate = pigeonVar_list[2] as Long
+      val channels = pigeonVar_list[3] as Long
+      val isFlushed = pigeonVar_list[4] as Boolean
+      return FsAudioPcmEvent(playerId, bytes, sampleRate, channels, isFlushed)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      playerId,
+      bytes,
+      sampleRate,
+      channels,
+      isFlushed,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as FsAudioPcmEvent
+    return FsPlayerApiPigeonUtils.deepEquals(this.playerId, other.playerId) && FsPlayerApiPigeonUtils.deepEquals(this.bytes, other.bytes) && FsPlayerApiPigeonUtils.deepEquals(this.sampleRate, other.sampleRate) && FsPlayerApiPigeonUtils.deepEquals(this.channels, other.channels) && FsPlayerApiPigeonUtils.deepEquals(this.isFlushed, other.isFlushed)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.playerId)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.bytes)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.sampleRate)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.channels)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.isFlushed)
+    return result
+  }
+  override fun toString(): String {
+    return "FsAudioPcmEvent(playerId=$playerId, bytes=${bytes.contentToString()}, sampleRate=$sampleRate, channels=$channels, isFlushed=$isFlushed)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
 data class FsCreateRequest (
   val uri: String,
   val autoPlay: Boolean,
@@ -815,20 +868,25 @@ private open class FsPlayerApiPigeonCodec : StandardMessageCodec() {
       }
       141.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          FsCreateRequest.fromList(it)
+          FsAudioPcmEvent.fromList(it)
         }
       }
       142.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          FsSubtitleConfig.fromList(it)
+          FsCreateRequest.fromList(it)
         }
       }
       143.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          FsRotateDegrees.fromList(it)
+          FsSubtitleConfig.fromList(it)
         }
       }
       144.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          FsRotateDegrees.fromList(it)
+        }
+      }
+      145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           FsTrackInfo.fromList(it)
         }
@@ -886,20 +944,24 @@ private open class FsPlayerApiPigeonCodec : StandardMessageCodec() {
         stream.write(140)
         writeValue(stream, value.toList())
       }
-      is FsCreateRequest -> {
+      is FsAudioPcmEvent -> {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is FsSubtitleConfig -> {
+      is FsCreateRequest -> {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is FsRotateDegrees -> {
+      is FsSubtitleConfig -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is FsTrackInfo -> {
+      is FsRotateDegrees -> {
         stream.write(144)
+        writeValue(stream, value.toList())
+      }
+      is FsTrackInfo -> {
+        stream.write(145)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -932,6 +994,7 @@ interface FsPlayerApi {
   suspend fun snapshot(playerId: Long, type: FsSnapshotType): ByteArray?
   fun loadThenActiveSubtitle(playerId: Long, path: String): Boolean
   fun addOnlyExternalSubtitle(playerId: Long, path: String): Long
+  fun addOnlyExternalSubtitles(playerId: Long, paths: List<String>): Long
   fun setAudioChannel(playerId: Long, channel: FsAudioChannel)
   fun getAudioChannel(playerId: Long): FsAudioChannel
   fun getSubtitleExtraDelay(playerId: Long): Double
@@ -947,6 +1010,7 @@ interface FsPlayerApi {
   fun setSubtitlePreference(playerId: Long, config: FsSubtitleConfig)
   fun setSurfaceSize(playerId: Long, width: Long, height: Long)
   fun setLogLevel(playerId: Long, level: FsLogLevel)
+  fun setAudioPcmEnabled(playerId: Long, enabled: Boolean)
 
   companion object {
     /** The codec used by FsPlayerApi. */
@@ -1323,6 +1387,24 @@ interface FsPlayerApi {
         }
       }
       run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.addOnlyExternalSubtitles$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val pathsArg = args[1] as List<String>
+            val wrapped: List<Any?> = try {
+              listOf(api.addOnlyExternalSubtitles(playerIdArg, pathsArg))
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setAudioChannel$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { message, reply ->
@@ -1601,6 +1683,25 @@ interface FsPlayerApi {
           channel.setMessageHandler(null)
         }
       }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setAudioPcmEnabled$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val enabledArg = args[1] as Boolean
+            val wrapped: List<Any?> = try {
+              api.setAudioPcmEnabled(playerIdArg, enabledArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
     }
   }
 }
@@ -1646,7 +1747,7 @@ class VideoEventsEventChannel(messenger: BinaryMessenger, instanceName: String =
   private val channel: EventChannel
 
   init {
-    var channelName = "dev.flutter.pigeon.fsplayer_android.FsVideoEventChannel.videoEvents"
+    var channelName = "dev.flutter.pigeon.fsplayer_android.FsPlayerEventChannel.videoEvents"
     if (instanceName.isNotEmpty()) {
       channelName += ".$instanceName"
     }
@@ -1682,6 +1783,51 @@ abstract class VideoEventsStreamHandler : FsPlayerApiPigeonEventChannelWrapper<F
 
   // Implement methods from FsPlayerApiPigeonEventChannelWrapper
   override fun onListen(p0: Any?, sink: PigeonEventSink<FsVideoEvent>) {}
+
+  override fun onCancel(p0: Any?) {}
+}
+      
+/** A typed channel for communicating with the Flutter application using asynchronous event streams. */
+class AudioPcmEventsEventChannel(messenger: BinaryMessenger, instanceName: String = "") {
+  private val channel: EventChannel
+
+  init {
+    var channelName = "dev.flutter.pigeon.fsplayer_android.FsPlayerEventChannel.audioPcmEvents"
+    if (instanceName.isNotEmpty()) {
+      channelName += ".$instanceName"
+    }
+    channel = EventChannel(messenger, channelName, FsPlayerApiPigeonMethodCodec)
+  }
+
+  /**
+   * Sets the stream handler for this channel, replacing any previous handler.
+   *
+   * Pass `null` to remove the event channel registration.
+   */
+  fun setStreamHandler(streamHandler: AudioPcmEventsStreamHandler?) {
+    val internalHandler = streamHandler?.let { FsPlayerApiPigeonStreamHandler<FsAudioPcmEvent>(it) }
+    channel.setStreamHandler(internalHandler)
+  }
+}
+
+abstract class AudioPcmEventsStreamHandler : FsPlayerApiPigeonEventChannelWrapper<FsAudioPcmEvent> {
+  companion object {
+    /**
+     * Creates and returns a new event channel that calls the provided stream handler.
+     *
+     * The returned channel can be stored to allow changing or removing the stream handler.
+     * If the handler will not be changed for the lifetime of the engine associated with the messenger,
+     * the return value can be ignored.
+     */
+    fun register(messenger: BinaryMessenger, streamHandler: AudioPcmEventsStreamHandler, instanceName: String = ""): AudioPcmEventsEventChannel {
+      val channel = AudioPcmEventsEventChannel(messenger, instanceName)
+      channel.setStreamHandler(streamHandler)
+      return channel
+    }
+  }
+
+  // Implement methods from FsPlayerApiPigeonEventChannelWrapper
+  override fun onListen(p0: Any?, sink: PigeonEventSink<FsAudioPcmEvent>) {}
 
   override fun onCancel(p0: Any?) {}
 }

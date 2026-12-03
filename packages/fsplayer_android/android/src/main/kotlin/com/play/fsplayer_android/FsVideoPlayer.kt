@@ -13,17 +13,23 @@ import com.debugly.fsplayer.player.FSSubtitlePreference
 import com.debugly.fsplayer.player.IMediaPlayer
 import com.debugly.fsplayer.player.misc.ITrackInfo
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 abstract class FsVideoPlayer(
     context: Context,
     val playerId: Long,
     protected val queuingSink: QueuingPigeonEventSink<FsVideoEvent>,
+    protected val pcmQueuingSink: QueuingPigeonEventSink<FsAudioPcmEvent>,
     request: FsCreateRequest,
 ) {
     val player = FSPlayer()
 
     @Volatile
     private var isDisposed = false
+
+    @Volatile
+    private var isAudioPcmEnabled = false
 
 
     init {
@@ -62,10 +68,14 @@ abstract class FsVideoPlayer(
         if (isDisposed) return
         isDisposed = true
 
+        isAudioPcmEnabled = false
+        player.setOnAudioSamplesListener(null)
+
         player.reset()
         player.setSurface(null)
         player.release()
         queuingSink.clearIf { it.playerId == playerId }
+        pcmQueuingSink.clearIf { it.playerId == playerId }
     }
 
     // ========== 参数配置 ==========
@@ -86,38 +96,46 @@ abstract class FsVideoPlayer(
     // ========== 轨道信息 ==========
 
     fun getTrackInfo(): List<FsTrackInfo> {
-        return player.trackInfo?.toList()?.mapIndexed { index, info ->
-            val format = info.format
+        val bundle = player.mediaMeta ?: return emptyList()
+        val mediaMeta = FSMeta.parse(bundle) ?: return emptyList()
+        val streams = mediaMeta.mStreams ?: return emptyList()
 
-            fun getLongVal(key: String): Long =
-                format?.getString(key)?.toLongOrNull()
-                    ?: runCatching { format?.getInteger(key)?.toLong() }.getOrNull()
-                    ?: 0L
+        return streams.map { stream ->
+            val trackType = when {
+                stream.mType.equals(
+                    FSMeta.IJKM_VAL_TYPE__VIDEO,
+                    ignoreCase = true
+                ) -> FsTrackType.VIDEO
 
-            val fpsNum = getLongVal(FSMeta.IJKM_KEY_FPS_NUM)
-            val fpsDen = getLongVal(FSMeta.IJKM_KEY_FPS_DEN)
-            val channelLayout = getLongVal(FSMeta.IJKM_KEY_CHANNEL_LAYOUT)
+                stream.mType.equals(
+                    FSMeta.IJKM_VAL_TYPE__AUDIO,
+                    ignoreCase = true
+                ) -> FsTrackType.AUDIO
+
+                stream.mType.equals(
+                    FSMeta.IJKM_VAL_TYPE__TIMEDTEXT,
+                    ignoreCase = true
+                ) -> FsTrackType.TIMED_TEXT
+
+                else -> FsTrackType.UNKNOWN
+            }
 
             FsTrackInfo(
-                index = index.toLong(),
-                trackType = when (info.trackType) {
-                    ITrackInfo.MEDIA_TRACK_TYPE_VIDEO -> FsTrackType.VIDEO
-                    ITrackInfo.MEDIA_TRACK_TYPE_AUDIO -> FsTrackType.AUDIO
-                    ITrackInfo.MEDIA_TRACK_TYPE_SUBTITLE -> FsTrackType.SUBTITLE
-                    ITrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT -> FsTrackType.TIMED_TEXT
-                    ITrackInfo.MEDIA_TRACK_TYPE_METADATA -> FsTrackType.METADATA
-                    else -> FsTrackType.UNKNOWN
-                },
-                language = info.language,
-                codec = format?.getString(FSMeta.IJKM_KEY_CODEC_NAME),
-                bitrate = getLongVal(FSMeta.IJKM_KEY_BITRATE).takeIf { it > 0L },
-                width = getLongVal(FSMeta.IJKM_KEY_WIDTH).takeIf { it > 0L },
-                height = getLongVal(FSMeta.IJKM_KEY_HEIGHT).takeIf { it > 0L },
-                frameRate = (fpsNum.toDouble() / fpsDen).takeIf { fpsNum > 0L && fpsDen > 0L },
-                sampleRate = getLongVal(FSMeta.IJKM_KEY_SAMPLE_RATE).takeIf { it > 0L },
-                channelCount = channelLayout.let { java.lang.Long.bitCount(it).toLong() }
+                index = stream.mIndex.toLong(),
+                trackType = trackType,
+                language = stream.mLanguage?.takeIf { it.isNotEmpty() } ?: "und",
+                codec = stream.mCodecName,
+                bitrate = stream.mBitrate.takeIf { it > 0L },
+                width = stream.mWidth.toLong().takeIf { it > 0L },
+                height = stream.mHeight.toLong().takeIf { it > 0L },
+                frameRate = if (stream.mFpsNum > 0 && stream.mFpsDen > 0) {
+                    stream.mFpsNum.toDouble() / stream.mFpsDen.toDouble()
+                } else null,
+                sampleRate = stream.mSampleRate.toLong().takeIf { it > 0L },
+                channelCount = java.lang.Long.bitCount(stream.mChannelLayout).toLong()
+                    .takeIf { it > 0L }
             )
-        } ?: emptyList()
+        }
     }
 
     // ========== 专有功能（截图 / 缩放 / 字幕 / 声道） ==========
@@ -138,6 +156,50 @@ abstract class FsVideoPlayer(
         }
     }
 
+    fun setAudioPcmEnabled(enabled: Boolean) {
+        if (isDisposed) return
+        isAudioPcmEnabled = enabled
+
+        if (!enabled) {
+            player.setOnAudioSamplesListener(null)
+            pcmQueuingSink.clearIf { it.playerId == playerId }
+            return
+        }
+
+        player.setOnAudioSamplesListener { samples, sampleRate, channels ->
+            if (isDisposed || !isAudioPcmEnabled) return@setOnAudioSamplesListener
+
+            if (samples == null) {
+                // 缓冲区清空信号（如 Seek 或切音轨）
+                pcmQueuingSink.success(
+                    FsAudioPcmEvent(
+                        playerId = playerId,
+                        bytes = ByteArray(0),
+                        sampleRate = sampleRate.toLong(),
+                        channels = channels.toLong(),
+                        isFlushed = true
+                    )
+                )
+                return@setOnAudioSamplesListener
+            }
+
+            // 将 short[] 零拷贝逻辑转为小端序 ByteArray
+            val byteBuffer = ByteBuffer.allocate(samples.size * 2)
+                .order(ByteOrder.LITTLE_ENDIAN)
+            byteBuffer.asShortBuffer().put(samples)
+
+            // QueuingPigeonEventSink 内部已经帮你处理好了切回主线程（mainHandler.post），直接调用即可！
+            pcmQueuingSink.success(
+                FsAudioPcmEvent(
+                    playerId = playerId,
+                    bytes = byteBuffer.array(),
+                    sampleRate = sampleRate.toLong(),
+                    channels = channels.toLong(),
+                    isFlushed = false
+                )
+            )
+        }
+    }
 
     fun setLogLevel(level: FsLogLevel) {
         val nativeLevel = when (level) {
@@ -331,6 +393,7 @@ abstract class FsVideoPlayer(
             )
         }
         player.setOnTimedTextListener { _, text ->
+            Log.d("xxx", "---->$text")
             queuingSink.success(
                 FsVideoEvent(
                     playerId = playerId,

@@ -25,6 +25,9 @@ class FsPlayerAndroid extends FsPlayerPlatform {
 
   late final Stream<pigeon.FsVideoEvent> _rawEventStream = pigeon.videoEvents();
 
+  late final Stream<pigeon.FsAudioPcmEvent> _rawPcmStream = pigeon
+      .audioPcmEvents();
+
   /// 存储每个播放器对应的异步事件流控制器（playerId -> StreamController）
   final _controllers = <int, StreamController<FsVideoEvent>>{};
 
@@ -34,6 +37,9 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   /// 记录每个播放器创建时选用的渲染视图模式（playerId -> FsVideoViewType）
   final _viewTypes = <int, FsVideoViewType>{};
 
+  final _pcmControllers = <int, StreamController<FsAudioPcmEvent>>{};
+  final _pcmSubscriptions = <int, StreamSubscription<dynamic>>{};
+
   // ==================== 生命周期 ====================
 
   @override
@@ -41,6 +47,8 @@ class FsPlayerAndroid extends FsPlayerPlatform {
     _viewTypes.remove(playerId);
     await _subscriptions.remove(playerId)?.cancel();
     await _controllers.remove(playerId)?.close();
+    await _pcmSubscriptions.remove(playerId)?.cancel();
+    await _pcmControllers.remove(playerId)?.close();
     await _api.dispose(playerId);
   }
 
@@ -92,6 +100,80 @@ class FsPlayerAndroid extends FsPlayerPlatform {
   @override
   Stream<FsVideoEvent> videoEventsFor(int playerId) =>
       _controllers[playerId]?.stream ?? const Stream.empty();
+
+  // ==================== 实时 PCM 输出 ====================
+
+  @override
+  Future<void> setAudioPcmEnabled(int playerId, bool enabled) {
+    return _api.setAudioPcmEnabled(playerId, enabled);
+  }
+
+  @override
+  Stream<FsAudioPcmEvent> audioPcmEventsFor(int playerId) {
+    if (!_viewTypes.containsKey(playerId)) {
+      return const Stream.empty();
+    }
+
+    return _pcmControllers
+        .putIfAbsent(
+          playerId,
+          () => StreamController<FsAudioPcmEvent>.broadcast(
+            onListen: () => _startListenPcm(playerId),
+            onCancel: () => _stopListenPcm(playerId),
+          ),
+        )
+        .stream;
+  }
+
+  void _startListenPcm(int playerId) {
+    if (_pcmSubscriptions.containsKey(playerId)) return;
+
+    final controller = _pcmControllers[playerId];
+    if (controller == null || controller.isClosed) return;
+
+    _pcmSubscriptions[playerId] = _rawPcmStream
+        .where((event) => event.playerId == playerId)
+        .listen(
+          (pigeonEvent) {
+            if (!controller.isClosed) {
+              controller.add(_fromPigeonPcmEvent(pigeonEvent));
+            }
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            if (!controller.isClosed) {
+              controller.addError(error, stackTrace);
+            }
+          },
+        );
+  }
+
+  Future<void> _stopListenPcm(int playerId) async {
+    await _pcmSubscriptions.remove(playerId)?.cancel();
+  }
+
+  // ==================== 类型转换辅助方法 ====================
+
+  FsAudioPcmEvent _fromPigeonPcmEvent(pigeon.FsAudioPcmEvent e) {
+    final Int16List pcm16;
+    if (e.isFlushed || e.bytes.isEmpty) {
+      pcm16 = Int16List(0);
+    } else if (e.bytes.offsetInBytes.isEven) {
+      pcm16 = e.bytes.buffer.asInt16List(
+        e.bytes.offsetInBytes,
+        e.bytes.lengthInBytes ~/ 2,
+      );
+    } else {
+      pcm16 = Uint8List.fromList(e.bytes).buffer.asInt16List();
+    }
+
+    return FsAudioPcmEvent(
+      playerId: e.playerId,
+      samples: pcm16,
+      sampleRate: e.sampleRate,
+      channels: e.channels,
+      isFlushed: e.isFlushed,
+    );
+  }
 
   // ==================== 视图构建 ====================
 

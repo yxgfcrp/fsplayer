@@ -1,9 +1,30 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:fsplayer/fsplayer.dart';
 
-// ==================== 全局变量 ====================
+
+
+class _PcmDebugInfo {
+  const _PcmDebugInfo({
+    this.sampleRate = 0,
+    this.channels = 0,
+    this.sampleCount = 0,
+    this.peakLevel = 0.0,
+    this.previewSamples = const [],
+    this.frameCount = 0,
+    this.isFlushed = false,
+  });
+
+  final int sampleRate;
+  final int channels;
+  final int sampleCount;
+  final double peakLevel;
+  final List<int> previewSamples;
+  final int frameCount;
+  final bool isFlushed;
+}
 const String kVideoUrl =
     'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8';
 const String kSubtitleUrl = 'https://unified-streaming.com';
@@ -40,6 +61,30 @@ Dialogue: 0,0:00:55.00,0:00:59.00,Default,,0,0,0,,【第7条】55s~59s 显示4s�
 Dialogue: 0,0:01:05.00,0:01:10.00,TopNote,,0,0,0,,▲ 第8条（顶部）65s~70s 显示5s，间隔6s
 Dialogue: 0,0:01:16.00,0:01:22.00,Default,,0,0,0,,【第9条】76s~82s 显示6s，间隔6s
 Dialogue: 0,0:01:28.00,0:01:34.00,Default,,0,0,0,,【第10条】88s~94s 显示6s 收尾（超出视频尾部可忽略）
+''';
+
+const String kAssContent1 = '''[Script Info]
+Title: FSPlayer ASS Style Test
+ScriptType: v4.00+
+PlayResX: 1280
+PlayResY: 720
+ScaledBorderAndShadow: yes
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,56,&H0000FFFF,&H000000FF,&H00101010,&HAA000000,-1,0,0,0,100,100,0,0,1,3.5,2,2,40,40,50,1
+Style: TopNote,Arial,48,&H00FFFF00,&H0000FFFF,&H00101010,&HAA000000,-1,0,0,0,100,100,0,0,3,3,1.5,8,40,40,45,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.50,0:00:04.00,Default,,0,0,0,,【测试1】0.5s~4s 加载后应立刻可见
+Dialogue: 0,0:00:05.00,0:00:09.00,TopNote,,0,0,0,,▲ 【测试2】5s~9s 顶部样式
+Dialogue: 0,0:00:10.00,0:00:14.00,Default,,0,0,0,,【测试3】10s~14s 普通样式
+Dialogue: 0,0:00:16.00,0:00:20.00,Default,,0,0,0,,【测试4】16s~20s 挂载后检查
+Dialogue: 0,0:00:22.00,0:00:26.00,TopNote,,0,0,0,,▲ 【测试5】22s~26s 切轨道后检查
+Dialogue: 0,0:00:28.00,0:00:33.00,Default,,0,0,0,,【测试6】28s~33s 切回默认轨检查
+Dialogue: 0,0:00:36.00,0:00:41.00,Default,,0,0,0,,【测试7】36s~41s 间隔5s
+Dialogue: 0,0:00:44.00,0:00:49.00,TopNote,,0,0,0,,▲ 【测试8】44s~49s 间隔5s
+Dialogue: 0,0:00:52.00,0:00:57.00,Default,,0,0,0,,【测试9】52s~57s 间隔5s
+Dialogue: 0,0:01:00.00,0:01:06.00,Default,,0,0,0,,【测试10】60s~66s 收尾
 ''';
 
 void main() => runApp(const MyApp());
@@ -98,6 +143,13 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   FsScalingMode _scaling = FsScalingMode.aspectFit;
   FsLogLevel _logLevel = FsLogLevel.error;
 
+
+  StreamSubscription<FsAudioPcmEvent>? _pcmSub;
+  bool _isPcmListening = false;
+  final ValueNotifier<_PcmDebugInfo> _pcmNotifier = ValueNotifier(
+    const _PcmDebugInfo(),
+  );
+
   @override
   void initState() {
     super.initState();
@@ -106,7 +158,61 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
         .initialize()
         .then((_) => _log('初始化成功'))
         .catchError((e) => _log('初始化失败: $e'));
+    
   }
+
+  // 开启 PCM 监听
+  void _startPcmListen() {
+    _pcmSub?.cancel();
+    setState(() => _isPcmListening = true);
+
+    _pcmSub = _controller.onAudioPcm.listen((event) {
+      if (event.isFlushed || event.samples.isEmpty) {
+        _pcmNotifier.value = _PcmDebugInfo(
+          sampleRate: event.sampleRate,
+          channels: event.channels,
+          isFlushed: true,
+        );
+        return;
+      }
+
+      // 计算当前帧最大振幅（0.0 ~ 1.0）
+      int maxAmp = 0;
+      final samples = event.samples;
+      for (int i = 0; i < samples.length; i += 4) {
+        final amp = samples[i].abs();
+        if (amp > maxAmp) maxAmp = amp;
+      }
+
+      // 截取前 12 个采样点用于界面实时预览
+      final previewCount = samples.length < 12 ? samples.length : 12;
+      final preview = samples.sublist(0, previewCount).toList();
+
+      _pcmNotifier.value = _PcmDebugInfo(
+        sampleRate: event.sampleRate,
+        channels: event.channels,
+        sampleCount: samples.length,
+        peakLevel: (maxAmp / 32768.0).clamp(0.0, 1.0),
+        previewSamples: preview,
+        frameCount: _pcmNotifier.value.frameCount + 1,
+      );
+    });
+    _log('已开启实时 PCM 监听');
+  }
+
+  // 手动关闭 PCM 监听（底层原生会自动停止回调）
+  Future<void> _stopPcmListen() async {
+    await _pcmSub?.cancel();
+    _pcmSub = null;
+    if (mounted) {
+      setState(() => _isPcmListening = false);
+      _pcmNotifier.value = const _PcmDebugInfo();
+      _log('已关闭 PCM 监听（原生已停止采集）');
+    }
+  }
+
+
+
 
   FsPlayerController _makeController(FsVideoViewType type) {
     return FsPlayerController.network(
@@ -120,22 +226,34 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   @override
   void dispose() {
     _controller.dispose();
+    _pcmSub?.cancel();
+    _pcmNotifier.dispose();
     super.dispose();
   }
 
-  void _log(String msg) {
-    if (!mounted) return;
-    setState(() => _statusLog = msg);
-  }
-
   Future<void> _switchView(FsVideoViewType type) async {
+    await _pcmSub?.cancel();
+    _pcmSub = null;
     await _controller.dispose();
+
     final c = _makeController(type);
     setState(() => _currentViewType = type);
     _controller = c;
     await c.initialize();
     _log('视图切换: ${type.name}');
+
+    // 如果切换前是开启状态，新视图初始化后自动恢复监听
+    if (_isPcmListening) {
+      _startPcmListen();
+    }
   }
+
+  void _log(String msg) {
+    if (!mounted) return;
+    print('-------->$msg');
+    setState(() => _statusLog = msg);
+  }
+
 
   // ==================== UI ====================
   @override
@@ -453,6 +571,115 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                       ],
                     ),
                   ]),
+
+                  // ---------- 八、实时 PCM 音频数据 ----------
+                  _card('八、实时 PCM 音频数据', [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _smallBtn(
+                            _isPcmListening ? '关闭 PCM 监听' : '开启 PCM 监听',
+                                () {
+                              if (_isPcmListening) {
+                                _stopPcmListen();
+                              } else {
+                                _startPcmListen();
+                              }
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ValueListenableBuilder<_PcmDebugInfo>(
+                      valueListenable: _pcmNotifier,
+                      builder: (_, info, __) {
+                        if (!_isPcmListening) {
+                          return const Text(
+                            '当前未开启（点击上方按钮实时接收音频采样）',
+                            style: TextStyle(fontSize: 11, color: Colors.white38),
+                          );
+                        }
+                        if (info.isFlushed) {
+                          return const Text(
+                            '缓冲区已清空 (Flushed)',
+                            style: TextStyle(fontSize: 11, color: Colors.orangeAccent),
+                          );
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1. 音频基础参数 + 回调帧数
+                            Text(
+                              '采样率: ${info.sampleRate}Hz · '
+                                  '声道: ${info.channels}ch · '
+                                  '单帧点数: ${info.sampleCount} · '
+                                  '累计帧: ${info.frameCount}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: Colors.cyanAccent,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            // 2. 实时音量电平条
+                            Row(
+                              children: [
+                                const Text(
+                                  '振幅 ',
+                                  style: TextStyle(fontSize: 11, color: Colors.white70),
+                                ),
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(3),
+                                    child: LinearProgressIndicator(
+                                      value: info.peakLevel,
+                                      minHeight: 8,
+                                      backgroundColor: Colors.white12,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        info.peakLevel > 0.8
+                                            ? Colors.redAccent
+                                            : Colors.greenAccent,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  '${(info.peakLevel * 100).toStringAsFixed(0)}%',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                    fontFeatures: [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            // 3. 原始 Int16 采样值预览
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: Colors.black38,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'PCM[0..11]: ${info.previewSamples}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.white70,
+                                  fontFamily: 'monospace',
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ]),
                 ],
               ),
             ),
@@ -644,7 +871,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
         Positioned.fill(
           child: ValueListenableBuilder<FsPlayerValue>(
             valueListenable: _controller,
-            builder: (_, val, __) {
+            builder: (_, val, _) {
               final t = val.subtitleText;
               if (t == null || t.isEmpty) return const SizedBox.shrink();
               return Align(
@@ -803,9 +1030,13 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
   Future<void> _mountOnly() async {
     final file = File('${Directory.systemTemp.path}/fsplayer_test.ass');
-    await file.writeAsString(kAssContent, flush: true);
-    final idx = await _controller.addOnlyExternalSubtitle(file.path);
-    _log('挂载字幕轨索引: $idx');
+    await file.writeAsString(kAssContent1, flush: true);
+    // ret 是状态码（0成功/1已挂载），不是轨道索引
+    final ret = await _controller.addOnlyExternalSubtitle(file.path);
+    final tracks = await _controller.getTrackInfo();
+    final subTracks = tracks.where((t) => t.trackType == FsTrackType.timedText);
+    final realIndex = subTracks.isNotEmpty ? subTracks.last.index : -1;
+    _log('挂载结果:$ret, 真实字幕索引:#$realIndex (请点查看轨道开启)');
   }
 
   Future<void> _applySubStyle() async {
@@ -879,6 +1110,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                         selectedMap[t.trackType] = t.index;
                       });
                       _controller.selectTrack(t.index);
+                     //  _controller.seekTo(_controller.value.position);
                     },
                     child: ListTile(
                       dense: true,
@@ -913,7 +1145,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   Future<void> _querySelectedTrack() async {
     final v = await _controller.getSelectedTrack(FsTrackType.video);
     final a = await _controller.getSelectedTrack(FsTrackType.audio);
-    final s = await _controller.getSelectedTrack(FsTrackType.subtitle);
+    final s = await _controller.getSelectedTrack(FsTrackType.timedText);
     _log('选中 → 视频:$v 音频:$a 字幕:$s');
   }
 

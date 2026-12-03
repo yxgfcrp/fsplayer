@@ -1,10 +1,12 @@
+
+
 import 'package:pigeon/pigeon.dart';
 
 @ConfigurePigeon(
   PigeonOptions(
     dartOut: 'lib/src/fs_player_api.g.dart',
     kotlinOut:
-    'android/src/main/kotlin/com/play/fsplayer_android/FsPlayerApi.g.kt',
+        'android/src/main/kotlin/com/play/fsplayer_android/FsPlayerApi.g.kt',
     kotlinOptions: KotlinOptions(package: 'com.play.fsplayer_android'),
   ),
 )
@@ -107,6 +109,22 @@ class FsVideoEvent {
   int? extra;
 }
 
+class FsAudioPcmEvent {
+  FsAudioPcmEvent({
+    required this.playerId,
+    required this.bytes,
+    required this.sampleRate,
+    required this.channels,
+    required this.isFlushed,
+  });
+  int playerId;
+  Uint8List bytes;
+  int sampleRate;
+  int channels;
+  bool isFlushed;
+}
+
+
 class FsCreateRequest {
   FsCreateRequest({
     required this.uri,
@@ -205,8 +223,6 @@ abstract class FsPlayerApi {
 
   void setPlaybackSpeed(int playerId, double speed);
 
-
-
   void setOption(int playerId, FsOption option);
 
   int getCurrentPosition(int playerId);
@@ -229,6 +245,8 @@ abstract class FsPlayerApi {
   bool loadThenActiveSubtitle(int playerId, String path);
 
   int addOnlyExternalSubtitle(int playerId, String path);
+
+  int addOnlyExternalSubtitles(int playerId, List<String> paths);
 
   void setAudioChannel(int playerId, FsAudioChannel channel);
 
@@ -253,20 +271,24 @@ abstract class FsPlayerApi {
   FsScalingMode getScalingMode(int playerId);
 
   void setColorPreference(
-      int playerId,
-      double brightness,
-      double saturation,
-      double contrast,
-      );
+    int playerId,
+    double brightness,
+    double saturation,
+    double contrast,
+  );
 
   void setSubtitlePreference(int playerId, FsSubtitleConfig config);
 
   void setSurfaceSize(int playerId, int width, int height);
 
-  void setLogLevel(int playerId,FsLogLevel level);
+  void setLogLevel(int playerId, FsLogLevel level);
+
+  void setAudioPcmEnabled(int playerId, bool enabled);
 }
 
 @EventChannelApi()
-abstract class FsVideoEventChannel {
+abstract class FsPlayerEventChannel {
   FsVideoEvent videoEvents();
+
+  FsAudioPcmEvent audioPcmEvents();
 }

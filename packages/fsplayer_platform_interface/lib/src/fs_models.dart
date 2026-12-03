@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'dart:typed_data';
+
 import 'fs_enums.dart';
 
 @immutable
@@ -18,55 +20,8 @@ class FsDataSource {
 
   /// 网络请求自定义 HTTP 头（仅在 [sourceType] 为 [FsDataSourceType.network] 时生效）
   final Map<String, String> httpHeaders;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FsDataSource &&
-          uri == other.uri &&
-          sourceType == other.sourceType &&
-          mapEquals(httpHeaders, other.httpHeaders);
-
-  @override
-  int get hashCode => Object.hash(
-    uri,
-    sourceType,
-    Object.hashAllUnordered(httpHeaders.entries),
-  );
 }
 
-/// 播放器底层内核（FFmpeg / FSPlayer）日志输出级别
-enum FsLogLevel {
-  /// 未知级别（默认初始状态，通常等价于 defaultLevel）
-  unknown,
-
-  /// 默认级别（输出基础的播放状态与关键节点日志）
-  defaultLevel,
-
-  /// 详尽级别（输出最细粒度的底层帧级、网络包与解码器流水日志，排查疑难问题时使用）
-  verbose,
-
-  /// 调试级别（输出开发调试所需的流信息、音视频同步及硬解初始化日志）
-  debug,
-
-  /// 信息级别（输出常规运行状态信息，如打开媒体源、首帧渲染等）
-  info,
-
-  /// 警告级别（仅输出潜在异常提示，如时间戳跳变、轻微丢帧或缓冲波动）
-  warn,
-
-  /// 错误级别（仅输出导致播放中断、解码失败或网络超时的错误信息，推荐线上环境使用）
-  error,
-
-  /// 致命级别（仅输出导致内核崩溃或无法恢复的严重错误）
-  fatal,
-
-  /// 静默级别（完全关闭所有底层 C/C++ 日志输出，性能开销最低）
-  silent,
-}
-
-
-/// 画面三轴旋转角度（单位：度）
 @immutable
 class FsRotateDegrees {
   const FsRotateDegrees({this.x = 0.0, this.y = 0.0, this.z = 0.0});
@@ -86,17 +41,6 @@ class FsRotateDegrees {
   FsRotateDegrees copyWith({double? x, double? y, double? z}) {
     return FsRotateDegrees(x: x ?? this.x, y: y ?? this.y, z: z ?? this.z);
   }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FsRotateDegrees && x == other.x && y == other.y && z == other.z;
-
-  @override
-  int get hashCode => Object.hash(x, y, z);
-
-  @override
-  String toString() => 'FsRotateDegrees(x: $x, y: $y, z: $z)';
 }
 
 @immutable
@@ -127,17 +71,6 @@ class FsOption {
 
   /// 参数值（支持 [int] 或 [String]）
   final Object value;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FsOption &&
-          category == other.category &&
-          key == other.key &&
-          value == other.value;
-
-  @override
-  int get hashCode => Object.hash(category, key, value);
 }
 
 @immutable
@@ -160,19 +93,6 @@ class FsCreationOptions {
 
   /// 画面渲染视图类型（默认使用 [FsVideoViewType.textureView]）
   final FsVideoViewType viewType;
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FsCreationOptions &&
-          dataSource == other.dataSource &&
-          autoPlay == other.autoPlay &&
-          listEquals(options, other.options) &&
-          viewType == other.viewType;
-
-  @override
-  int get hashCode =>
-      Object.hash(dataSource, autoPlay, Object.hashAll(options), viewType);
 }
 
 @immutable
@@ -332,4 +252,42 @@ class FsVideoEvent {
 
   /// 错误附加码（[FsVideoEventType.error] 时有效）
   final int? extra;
+}
+
+@immutable
+class FsAudioPcmEvent {
+  const FsAudioPcmEvent({
+    required this.playerId,
+    required this.samples,
+    required this.sampleRate,
+    required this.channels,
+    this.isFlushed = false,
+  });
+
+  /// 触发该 PCM 数据块的播放器 ID。
+  ///
+  /// 用于在多播放器实例场景下区分数据来源。
+  final int playerId;
+
+  /// PCM 采样数据，按声道交错排列（interleaved）。
+  ///
+  /// - 原生侧回调为 **PCM S16（16 位有符号整数）**，取值 `-32768 ~ 32767`；
+  /// - 使用 [Int16List] 零拷贝映射原生字节流，避免 `List<int>` 装箱带来的 GC 卡顿；
+  /// - 长度 = 采样点数 × [channels]，例如 1024 个采样点、双声道时为 2048；
+  /// - 当 [isFlushed] 为 `true` 时，此数组为空（长度为 0）。
+  final Int16List samples;
+
+  /// 采样率，单位 Hz（每秒采样点数），例如 `44100`、`48000`。
+  final int sampleRate;
+
+  /// 声道数。
+  ///
+  /// - `1`：单声道；
+  /// - `2`：立体声（左右交错，`samples[0]` 为左、`samples[1]` 为右，依此类推）。
+  final int channels;
+
+  /// 是否为音频缓冲区清空信号（对应原生侧 `samples == null`）。
+  ///
+  /// 通常在 Seek 跳转或切换音轨时触发，收到后外部波形图应清空历史缓存。
+  final bool isFlushed;
 }

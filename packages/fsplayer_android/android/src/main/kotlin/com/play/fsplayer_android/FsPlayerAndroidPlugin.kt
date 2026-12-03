@@ -19,6 +19,8 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
 
     private val players = ConcurrentHashMap<Long, FsVideoPlayer>()
     private val queuingSink = QueuingPigeonEventSink<FsVideoEvent>()
+
+    private val pcmQueuingSink = QueuingPigeonEventSink<FsAudioPcmEvent>()
     private var nextPlatformViewId = 100_000L
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -44,6 +46,23 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
                 }
             }
         )
+
+
+        AudioPcmEventsStreamHandler.register(
+            binding.binaryMessenger,
+            object : AudioPcmEventsStreamHandler() {
+                override fun onListen(p0: Any?, sink: PigeonEventSink<FsAudioPcmEvent>) {
+                    pcmQueuingSink.setDelegate(sink)
+                }
+
+                override fun onCancel(p0: Any?) {
+                    pcmQueuingSink.setDelegate(null)
+                    // Dart 侧取消所有订阅后，自动关闭所有播放器的底层 PCM 采集并清空队列，防内存泄漏
+                    players.values.forEach { it.setAudioPcmEnabled(false) }
+                    pcmQueuingSink.clearIf { true }
+                }
+            }
+        )
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -59,12 +78,12 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
             val vp = when (request.viewType) {
                 FsVideoViewType.PLATFORM_VIEW -> {
                     val id = nextPlatformViewId++
-                    FsVideoPlatformViewPlayer(context, id, queuingSink, request)
+                    FsVideoPlatformViewPlayer(context, id, queuingSink, pcmQueuingSink, request)
                 }
 
                 FsVideoViewType.TEXTURE_VIEW -> {
                     val producer = textureRegistry.createSurfaceProducer()
-                    FsVideoTexturePlayer(context, producer, queuingSink, request)
+                    FsVideoTexturePlayer(context, producer, queuingSink, pcmQueuingSink, request)
                 }
             }
             players[vp.playerId] = vp
@@ -156,6 +175,10 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.setLogLevel(level)
     }
 
+    override fun setAudioPcmEnabled(playerId: Long, enabled: Boolean) {
+        players[playerId]?.setAudioPcmEnabled(enabled)
+    }
+
 
     override fun setRotateDegrees(playerId: Long, x: Double, y: Double, z: Double) {
         players[playerId]?.player?.setRotateDegrees(x.toFloat(), y.toFloat(), z.toFloat())
@@ -221,6 +244,9 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
 
     override fun addOnlyExternalSubtitle(playerId: Long, path: String): Long =
         players[playerId]?.player?.addOnlyExternalSubtitle(path)?.toLong() ?: -1L
+
+    override fun addOnlyExternalSubtitles(playerId: Long, paths: List<String>): Long =
+        players[playerId]?.player?.addOnlyExternalSubtitles(paths.toTypedArray())?.toLong() ?: -1L
 
     override fun setAudioChannel(playerId: Long, channel: FsAudioChannel) {
         players[playerId]?.setAudioChannel(channel)

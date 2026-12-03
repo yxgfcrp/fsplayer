@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fsplayer/fsplayer.dart';
@@ -55,6 +56,8 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
   bool _isDisposed = false;
   Completer<void>? _creatingCompleter;
   Completer<void>? _initializingCompleter;
+  StreamSubscription<FsAudioPcmEvent>? _audioPcmSub;
+  StreamController<FsAudioPcmEvent>? _audioPcmController;
   StreamSubscription<FsVideoEvent>? _eventSubscription;
 
   // ========== 初始化 ==========
@@ -239,6 +242,10 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     _isDisposed = true;
     _timer?.cancel();
     _timer = null;
+    await _audioPcmSub?.cancel();
+    _audioPcmSub = null;
+    await _audioPcmController?.close();
+    _audioPcmController = null;
     await _eventSubscription?.cancel();
     _eventSubscription = null;
     if (_playerId != kUninitializedPlayerId) {
@@ -315,8 +322,6 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     await FsPlayerPlatform.instance.setPlaybackSpeed(_playerId, speed);
   }
 
-
-
   void _updatePosition(Duration position) {
     if (_isDisposed) return;
     if (value.duration > Duration.zero && position > value.duration) {
@@ -338,6 +343,11 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
   Future<int> addOnlyExternalSubtitle(String path) async {
     if (_isDisposedOrNotInitialized) return -1;
     return FsPlayerPlatform.instance.addOnlyExternalSubtitle(_playerId, path);
+  }
+
+  Future<int> addOnlyExternalSubtitles(List<String> paths) async {
+    if (_isDisposedOrNotInitialized) return -1;
+    return FsPlayerPlatform.instance.addOnlyExternalSubtitles(_playerId, paths);
   }
 
   Future<void> setSubtitleExtraDelay(double delay) async {
@@ -374,6 +384,10 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     return FsPlayerPlatform.instance.getAudioExtraDelay(_playerId);
   }
 
+  Future<void> setAudioPcmEnabled(bool enabled) async {
+    if (_isDisposedOrNotInitialized) return;
+    await FsPlayerPlatform.instance.setAudioPcmEnabled(_playerId, enabled);
+  }
 
   Future<Uint8List?> snapshot({
     FsSnapshotType type = FsSnapshotType.screen,
@@ -424,7 +438,6 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     );
   }
 
-
   Future<List<FsTrackInfo>> getTrackInfo() async {
     if (_isDisposedOrNotInitialized) return const [];
     return FsPlayerPlatform.instance.getTrackInfo(_playerId);
@@ -453,6 +466,45 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
   Future<void> setLogLevel(FsLogLevel level) async {
     if (_isDisposedOrNotInitialized) return;
     await FsPlayerPlatform.instance.setLogLevel(_playerId, level);
+  }
+
+  /// 实时 PCM 音频采样数据流（返回系统原生 Stream，可直接 .listen 或接入 StreamBuilder）
+  ///
+  /// - 首个订阅者 `.listen()` 时自动开启底层 PCM 采样；
+  /// - 最后一个订阅者 `.cancel()` 后自动关闭底层采样以节省资源。
+  Stream<FsAudioPcmEvent> get onAudioPcm {
+    if (_isDisposedOrNotInitialized) {
+      return const Stream.empty();
+    }
+    _audioPcmController ??= StreamController<FsAudioPcmEvent>.broadcast(
+      onListen: () {
+        if (_isDisposedOrNotInitialized) return;
+        FsPlayerPlatform.instance.setAudioPcmEnabled(_playerId, true);
+        _audioPcmSub = FsPlayerPlatform.instance
+            .audioPcmEventsFor(_playerId)
+            .listen(
+              (event) {
+                if (!(_audioPcmController?.isClosed ?? true)) {
+                  _audioPcmController?.add(event);
+                }
+              },
+              onError: (Object error, StackTrace stackTrace) {
+                if (!(_audioPcmController?.isClosed ?? true)) {
+                  _audioPcmController?.addError(error, stackTrace);
+                }
+              },
+            );
+      },
+      onCancel: () async {
+        await _audioPcmSub?.cancel();
+        _audioPcmSub = null;
+        if (!_isDisposedOrNotInitialized) {
+          await FsPlayerPlatform.instance.setAudioPcmEnabled(_playerId, false);
+        }
+      },
+    );
+
+    return _audioPcmController!.stream;
   }
 
   bool get _isDisposedOrNotInitialized => _isDisposed || !value.isInitialized;

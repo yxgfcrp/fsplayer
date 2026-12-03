@@ -1,5 +1,5 @@
 name: fsplayer
-description: 基于FSPlayer内核的 Flutter能跨平台视频播放器插件，支持硬解播放、外挂特效字幕、多音轨切换、画面缩放与截图功能。
+description: 基于FsPlayer内核的 Flutter能跨平台视频播放器插件，支持硬解播放、外挂特效字幕、多音轨切换、画面缩放与截图功能。
 version: 0.0.1
 homepage: https://github.com/yxgfcrp/fsplayer
 

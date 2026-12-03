@@ -354,6 +354,71 @@ class FsVideoEvent {
   }
 }
 
+class FsAudioPcmEvent {
+  FsAudioPcmEvent({
+    required this.playerId,
+    required this.bytes,
+    required this.sampleRate,
+    required this.channels,
+    required this.isFlushed,
+  });
+
+  int playerId;
+
+  Uint8List bytes;
+
+  int sampleRate;
+
+  int channels;
+
+  bool isFlushed;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      playerId,
+      bytes,
+      sampleRate,
+      channels,
+      isFlushed,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static FsAudioPcmEvent decode(Object result) {
+    result as List<Object?>;
+    return FsAudioPcmEvent(
+      playerId: result[0]! as int,
+      bytes: result[1]! as Uint8List,
+      sampleRate: result[2]! as int,
+      channels: result[3]! as int,
+      isFlushed: result[4]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! FsAudioPcmEvent || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(playerId, other.playerId) && _deepEquals(bytes, other.bytes) && _deepEquals(sampleRate, other.sampleRate) && _deepEquals(channels, other.channels) && _deepEquals(isFlushed, other.isFlushed);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'FsAudioPcmEvent(playerId: $playerId, bytes: $bytes, sampleRate: $sampleRate, channels: $channels, isFlushed: $isFlushed)';
+  }
+}
+
 class FsCreateRequest {
   FsCreateRequest({
     required this.uri,
@@ -703,17 +768,20 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is FsVideoEvent) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    }    else if (value is FsCreateRequest) {
+    }    else if (value is FsAudioPcmEvent) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    }    else if (value is FsSubtitleConfig) {
+    }    else if (value is FsCreateRequest) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    }    else if (value is FsRotateDegrees) {
+    }    else if (value is FsSubtitleConfig) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    }    else if (value is FsTrackInfo) {
+    }    else if (value is FsRotateDegrees) {
       buffer.putUint8(144);
+      writeValue(buffer, value.encode());
+    }    else if (value is FsTrackInfo) {
+      buffer.putUint8(145);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -758,12 +826,14 @@ class _PigeonCodec extends StandardMessageCodec {
       case 140:
         return FsVideoEvent.decode(readValue(buffer)!);
       case 141:
-        return FsCreateRequest.decode(readValue(buffer)!);
+        return FsAudioPcmEvent.decode(readValue(buffer)!);
       case 142:
-        return FsSubtitleConfig.decode(readValue(buffer)!);
+        return FsCreateRequest.decode(readValue(buffer)!);
       case 143:
-        return FsRotateDegrees.decode(readValue(buffer)!);
+        return FsSubtitleConfig.decode(readValue(buffer)!);
       case 144:
+        return FsRotateDegrees.decode(readValue(buffer)!);
+      case 145:
         return FsTrackInfo.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -1139,6 +1209,24 @@ class FsPlayerApi {
     return pigeonVar_replyValue! as int;
   }
 
+  Future<int> addOnlyExternalSubtitles(int playerId, List<String> paths) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.addOnlyExternalSubtitles$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, paths]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as int;
+  }
+
   Future<void> setAudioChannel(int playerId, FsAudioChannel channel) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setAudioChannel$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
@@ -1398,6 +1486,23 @@ class FsPlayerApi {
     )
     ;
   }
+
+  Future<void> setAudioPcmEnabled(int playerId, bool enabled) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_android.FsPlayerApi.setAudioPcmEnabled$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, enabled]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
 }
 
 /// Returns a broadcast [Stream] of events from the `videoEvents` event channel.
@@ -1411,9 +1516,26 @@ Stream<FsVideoEvent> videoEvents( {String instanceName = ''}) {
     instanceName = '.$instanceName';
   }
   final EventChannel videoEventsChannel =
-      EventChannel('dev.flutter.pigeon.fsplayer_android.FsVideoEventChannel.videoEvents$instanceName', pigeonMethodCodec);
+      EventChannel('dev.flutter.pigeon.fsplayer_android.FsPlayerEventChannel.videoEvents$instanceName', pigeonMethodCodec);
   return videoEventsChannel.receiveBroadcastStream().map((dynamic event) {
     return event as FsVideoEvent;
+  });
+}
+    
+/// Returns a broadcast [Stream] of events from the `audioPcmEvents` event channel.
+///
+/// Each call to this method creates a new [EventChannel], so it should
+/// not be called multiple times for the same `instanceName`. To deliver
+/// events to multiple listeners, call this method once and listen to the
+/// returned broadcast stream multiple times instead.
+Stream<FsAudioPcmEvent> audioPcmEvents( {String instanceName = ''}) {
+  if (instanceName.isNotEmpty) {
+    instanceName = '.$instanceName';
+  }
+  final EventChannel audioPcmEventsChannel =
+      EventChannel('dev.flutter.pigeon.fsplayer_android.FsPlayerEventChannel.audioPcmEvents$instanceName', pigeonMethodCodec);
+  return audioPcmEventsChannel.receiveBroadcastStream().map((dynamic event) {
+    return event as FsAudioPcmEvent;
   });
 }
     

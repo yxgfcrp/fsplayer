@@ -60,20 +60,13 @@ class _FsPlayerState extends State<FsPlayer> {
 
   @override
   Widget build(BuildContext context) {
-
-    print('1111==================================>$_playerId');
     if (_playerId == FsPlayerController.kUninitializedPlayerId) {
       return SizedBox(width: widget.width, height: widget.height);
     }
-
-    print('==================================>$_playerId');
-
     Widget videoView = FsPlayerPlatform.instance.buildView(_playerId);
-
     if (widget.controller.viewType == FsVideoViewType.textureView) {
       videoView = FsSizeObserver(playerId: _playerId, child: videoView);
     }
-
     if (widget.aspectRatio != null) {
       videoView = Center(
         child: AspectRatio(aspectRatio: widget.aspectRatio!, child: videoView),

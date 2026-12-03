@@ -162,6 +162,11 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('getAudioChannel() has not been implemented.');
   }
 
+  /// 一次添加多个外挂字幕文件；返回实际添加成功的数量。
+  Future<int> addOnlyExternalSubtitles(int playerId, List<String> paths) {
+    throw UnimplementedError('addOnlyExternalSubtitles() has not been implemented.');
+  }
+
   // ==================== FSPlayer 专有功能 ====================
 
   /// 截取当前画面并返回 PNG 字节数据
@@ -249,6 +254,22 @@ abstract class FsPlayerPlatform extends PlatformInterface {
   /// 获取当前音频额外时间延迟（单位：秒）
   Future<double> getAudioExtraDelay(int playerId) {
     throw UnimplementedError('getAudioExtraDelay() has not been implemented.');
+  }
+
+
+  // ==================== 实时 PCM 输出 ====================
+
+  /// 订阅指定 [playerId] 的实时 PCM 音频数据流
+  ///
+  /// 首次监听时原生侧才会注册 `OnAudioSamplesListener` 并开始推送；
+  /// 所有订阅者取消后原生侧自动停止回调以节省资源。
+  Stream<FsAudioPcmEvent> audioPcmEventsFor(int playerId) {
+    throw UnimplementedError('audioPcmEventsFor() has not been implemented.');
+  }
+
+  /// 显式开启或关闭指定 [playerId] 的底层 PCM 采样监听开关
+  Future<void> setAudioPcmEnabled(int playerId, bool enabled) {
+    throw UnimplementedError('setAudioPcmEnabled() has not been implemented.');
   }
 }
 
