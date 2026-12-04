@@ -1,0 +1,27 @@
+name: fsplayer_ios
+description: "fsplayer 视频播放器的 iOS 端原生实现插件（基于 ijkplayer 内核）。"
+version: 1.0.0
+homepage: https://github.com/yxgfcrp/fsplayer/tree/main/packages/fsplayer_ios
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  fsplayer_platform_interface:
+    path: ../fsplayer_platform_interface
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    implements: fsplayer
+    platforms:
+      ios:
+        pluginClass: FsPlayerIosPlugin
+        dartPluginClass: FsPlayerIos

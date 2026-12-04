@@ -12,14 +12,27 @@ class FsDataSource {
     this.httpHeaders = const <String, String>{},
   });
 
-  /// 媒体地址或本地路径
   final String uri;
-
-  /// 数据源类型
   final FsDataSourceType sourceType;
-
-  /// 网络请求自定义 HTTP 头（仅在 [sourceType] 为 [FsDataSourceType.network] 时生效）
   final Map<String, String> httpHeaders;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is FsDataSource &&
+        other.uri == uri &&
+        other.sourceType == sourceType &&
+        mapEquals(other.httpHeaders, httpHeaders);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uri,
+        sourceType,
+        Object.hashAllUnordered(
+          httpHeaders.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+      );
 }
 
 @immutable
@@ -49,19 +62,19 @@ class FsOption {
 
   /// 创建解封装格式（Format）分类配置项
   const FsOption.format(String key, Object value)
-    : this(FsOptionCategory.format, key, value);
+      : this(FsOptionCategory.format, key, value);
 
   /// 创建解码器（Codec）分类配置项
   const FsOption.codec(String key, Object value)
-    : this(FsOptionCategory.codec, key, value);
+      : this(FsOptionCategory.codec, key, value);
 
   /// 创建图像转换（Sws）分类配置项
   const FsOption.sws(String key, Object value)
-    : this(FsOptionCategory.sws, key, value);
+      : this(FsOptionCategory.sws, key, value);
 
   /// 创建播放器核心（Player）分类配置项
   const FsOption.player(String key, Object value)
-    : this(FsOptionCategory.player, key, value);
+      : this(FsOptionCategory.player, key, value);
 
   /// 参数所属分类
   final FsOptionCategory category;
@@ -101,7 +114,6 @@ class FsTrackInfo {
     required this.index,
     required this.trackType,
     this.language,
-
     this.codec,
     this.bitrate,
     this.width,
@@ -198,7 +210,6 @@ class FsVideoEvent {
     this.height,
     this.sarNum,
     this.sarDen,
-    this.percent,
     this.playbackState,
     this.loadState,
     this.firstFrameCostMs,
@@ -228,9 +239,6 @@ class FsVideoEvent {
 
   /// 像素宽高比分母（Sample Aspect Ratio Den）
   final int? sarDen;
-
-  /// 缓冲进度百分比（`0` ~ `100`）
-  final int? percent;
 
   /// 底层播放器最新状态
   final FsPlaybackState? playbackState;

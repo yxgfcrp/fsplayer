@@ -4,7 +4,6 @@ import 'package:flutter/widgets.dart';
 import 'package:fsplayer/fsplayer.dart';
 
 
-
 class FsSizeObserver extends SingleChildRenderObjectWidget {
   const FsSizeObserver({
     super.key,
@@ -16,7 +15,6 @@ class FsSizeObserver extends SingleChildRenderObjectWidget {
 
   @override
   RenderObject createRenderObject(BuildContext context) {
-    print('================================');
     return _RenderSizeObserver(
       MediaQuery.devicePixelRatioOf(context),
       playerId,
@@ -24,10 +22,8 @@ class FsSizeObserver extends SingleChildRenderObjectWidget {
   }
 
   @override
-  void updateRenderObject(
-    BuildContext context,
-    covariant RenderProxyBox renderObject,
-  ) {
+  void updateRenderObject(BuildContext context,
+      covariant RenderProxyBox renderObject,) {
     (renderObject as _RenderSizeObserver).update(
       playerId: playerId,
       dpr: MediaQuery.devicePixelRatioOf(context),

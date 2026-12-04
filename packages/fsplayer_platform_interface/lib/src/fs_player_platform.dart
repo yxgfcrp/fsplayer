@@ -6,32 +6,24 @@ import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'fs_enums.dart';
 import 'fs_models.dart';
 
-/// `fsplayer` 联合插件的跨平台抽象接口基类
+/// `fsplayer` 插件的跨平台抽象接口基类
 ///
 /// 各平台实现包（如 `fsplayer_android`、`fsplayer_ios`）必须继承此类并注册为默认实例。
 abstract class FsPlayerPlatform extends PlatformInterface {
-  /// 构造平台接口基类实例
   FsPlayerPlatform() : super(token: _token);
 
   static final Object _token = Object();
 
   static FsPlayerPlatform _instance = _PlaceholderFsPlayerPlatform();
 
-  /// 当前已注册的平台实现单例
   static FsPlayerPlatform get instance => _instance;
 
-  /// 注册当前平台的接口实现单例
   static set instance(FsPlayerPlatform instance) {
     PlatformInterface.verifyToken(instance, _token);
     _instance = instance;
   }
 
   // ==================== 生命周期与视图 ====================
-
-  /// 初始化平台环境（通常在首次创建播放器或热重启后清理原生端残留实例）
-  Future<void> init() {
-    throw UnimplementedError('init() has not been implemented.');
-  }
 
   /// 根据 [options] 创建原生播放器实例，并返回唯一标识 `playerId`
   Future<int?> create(FsCreationOptions options) {
@@ -95,12 +87,6 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('setPlaybackSpeed() has not been implemented.');
   }
 
-
-  /// 设置 Android 音频流类型（如 `AudioManager.STREAM_MUSIC`）
-  Future<void> setAudioStreamType(int playerId, int streamType) {
-    throw UnimplementedError('setAudioStreamType() has not been implemented.');
-  }
-
   /// 动态设置单个底层播放器参数
   Future<void> setOption(int playerId, FsOption option) {
     throw UnimplementedError('setOption() has not been implemented.');
@@ -123,12 +109,9 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     throw UnimplementedError('getPlayableDuration() has not been implemented.');
   }
 
-
-  Future<void> setLogLevel(int playerId,FsLogLevel level) {
+  Future<void> setLogLevel(int playerId, FsLogLevel level) {
     throw UnimplementedError('setLogLevel() has not been implemented.');
   }
-
-
 
   // ==================== 轨道与声道 ====================
 
@@ -164,12 +147,14 @@ abstract class FsPlayerPlatform extends PlatformInterface {
 
   /// 一次添加多个外挂字幕文件；返回实际添加成功的数量。
   Future<int> addOnlyExternalSubtitles(int playerId, List<String> paths) {
-    throw UnimplementedError('addOnlyExternalSubtitles() has not been implemented.');
+    throw UnimplementedError(
+      'addOnlyExternalSubtitles() has not been implemented.',
+    );
   }
 
   // ==================== FSPlayer 专有功能 ====================
 
-  /// 截取当前画面并返回 PNG 字节数据
+  /// 截取当前画面并返回字节数据
   Future<Uint8List?> snapshot(int playerId, FsSnapshotType type) {
     throw UnimplementedError('snapshot() has not been implemented.');
   }
@@ -218,7 +203,8 @@ abstract class FsPlayerPlatform extends PlatformInterface {
     );
   }
 
-  /// 仅挂载外挂字幕文件但不立即激活，返回分配的轨道索引
+  /// 仅挂载外挂字幕文件（支持本地路径或网络 URL）但不立即激活
+  /// 若需获取新挂载字幕的轨道索引，请在添加成功后重新调用 [getTrackInfo] 查询。
   Future<int> addOnlyExternalSubtitle(int playerId, String path) {
     throw UnimplementedError(
       'addOnlyExternalSubtitle() has not been implemented.',
@@ -255,7 +241,6 @@ abstract class FsPlayerPlatform extends PlatformInterface {
   Future<double> getAudioExtraDelay(int playerId) {
     throw UnimplementedError('getAudioExtraDelay() has not been implemented.');
   }
-
 
   // ==================== 实时 PCM 输出 ====================
 

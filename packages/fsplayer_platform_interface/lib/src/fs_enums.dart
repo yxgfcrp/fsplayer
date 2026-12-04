@@ -12,10 +12,16 @@ enum FsDataSourceType {
 
 /// 视频画面渲染视图类型
 enum FsVideoViewType {
-  /// 使用 Flutter 外接纹理（Texture / SurfaceProducer）渲染，适合列表滑动与圆角裁剪
+  /// 外接纹理渲染模式（默认）
+  ///
+  /// 渲染性能优异，适合列表滚动、弹窗遮挡等常规播放场景。
+  /// **注意（iOS 平台限制）**：该模式下仅输出原始解码帧，不支持渲染外挂/内嵌特效字幕、
+  /// 色彩调节滤镜及三轴画面旋转；如需使用上述功能，请切换为 [platformView]。
   textureView,
 
-  /// 使用原生平台视图（AndroidView / UiKitView）渲染，适合全屏高清、HDR 与原生特效字幕
+  /// 原生平台视图渲染模式（Android 为 SurfaceView，iOS 为 UIKitView）
+  ///
+  /// **iOS 平台使用外挂/内嵌字幕、色彩调节（亮度/饱和度/对比度）、画面旋转及特效截图时必须使用此模式。**
   platformView,
 }
 
@@ -135,9 +141,6 @@ enum FsVideoEventType {
 
   /// 视频播放结束
   completed,
-
-  /// 网络缓冲进度更新（0 ~ 100）
-  bufferingUpdate,
 
   /// 网络卡顿开始缓冲
   bufferingStart,

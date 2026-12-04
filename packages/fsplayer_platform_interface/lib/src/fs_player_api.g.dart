@@ -171,7 +171,6 @@ enum PlatformFsOptionCategory {
 enum PlatformFsVideoEventType {
   initialized,
   completed,
-  bufferingUpdate,
   bufferingStart,
   bufferingEnd,
   seekComplete,
@@ -1137,7 +1136,7 @@ class FsPlayerApi {
     ;
   }
 
-  Future<int> getSelectedTrack(int playerId, int trackType) async {
+  Future<int> getSelectedTrack(int playerId, PlatformFsTrackType trackType) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.getSelectedTrack$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,

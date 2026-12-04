@@ -82,6 +82,7 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
                 }
 
                 PlatformFsVideoViewType.TEXTURE_VIEW -> {
+
                     val producer = textureRegistry.createSurfaceProducer()
                     FsVideoTexturePlayer(context, producer, queuingSink, pcmQueuingSink, request)
                 }
@@ -156,8 +157,8 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.player?.deselectTrack(index.toInt())
     }
 
-    override fun getSelectedTrack(playerId: Long, trackType: Long): Long =
-        players[playerId]?.player?.getSelectedTrack(trackType.toInt())?.toLong() ?: -1L
+    override fun getSelectedTrack(playerId: Long, trackType: PlatformFsTrackType): Long =
+        players[playerId]?.player?.getSelectedTrack(trackType.raw)?.toLong() ?: -1L
 
     // ========== fsplayer 专有 ==========
 

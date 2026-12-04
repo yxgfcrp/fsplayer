@@ -316,15 +316,7 @@ abstract class FsVideoPlayer(
             true
         }
 
-        player.setOnBufferingUpdateListener { _, percent ->
-            queuingSink.success(
-                PlatformFsVideoEvent(
-                    playerId = playerId,
-                    eventType = PlatformFsVideoEventType.BUFFERING_UPDATE,
-                    percent = percent.toLong()
-                )
-            )
-        }
+
 
         player.setOnInfoListener { _, what, extra ->
             when (what) {

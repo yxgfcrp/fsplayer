@@ -344,17 +344,16 @@ enum class PlatformFsOptionCategory(val raw: Int) {
 enum class PlatformFsVideoEventType(val raw: Int) {
   INITIALIZED(0),
   COMPLETED(1),
-  BUFFERING_UPDATE(2),
-  BUFFERING_START(3),
-  BUFFERING_END(4),
-  SEEK_COMPLETE(5),
-  VIDEO_SIZE_CHANGED(6),
-  PLAYBACK_STATE_CHANGED(7),
-  VIDEO_RENDERING_START(8),
-  AFTER_SEEK_FIRST_FRAME(9),
-  TIMED_TEXT(10),
-  ERROR(11),
-  UNKNOWN(12);
+  BUFFERING_START(2),
+  BUFFERING_END(3),
+  SEEK_COMPLETE(4),
+  VIDEO_SIZE_CHANGED(5),
+  PLAYBACK_STATE_CHANGED(6),
+  VIDEO_RENDERING_START(7),
+  AFTER_SEEK_FIRST_FRAME(8),
+  TIMED_TEXT(9),
+  ERROR(10),
+  UNKNOWN(11);
 
   companion object {
     private val pigeonValues = values()
@@ -990,7 +989,7 @@ interface FsPlayerApi {
   fun getTrackInfo(playerId: Long): List<PlatformFsTrackInfo>
   fun selectTrack(playerId: Long, index: Long)
   fun deselectTrack(playerId: Long, index: Long)
-  fun getSelectedTrack(playerId: Long, trackType: Long): Long
+  fun getSelectedTrack(playerId: Long, trackType: PlatformFsTrackType): Long
   suspend fun snapshot(playerId: Long, type: PlatformFsSnapshotType): ByteArray?
   fun loadThenActiveSubtitle(playerId: Long, path: String): Boolean
   fun addOnlyExternalSubtitle(playerId: Long, path: String): Long
@@ -1318,7 +1317,7 @@ interface FsPlayerApi {
           channel.setMessageHandler { message, reply ->
             val args = message as List<Any?>
             val playerIdArg = args[0] as Long
-            val trackTypeArg = args[1] as Long
+            val trackTypeArg = args[1] as PlatformFsTrackType
             val wrapped: List<Any?> = try {
               listOf(api.getSelectedTrack(playerIdArg, trackTypeArg))
             } catch (exception: Throwable) {

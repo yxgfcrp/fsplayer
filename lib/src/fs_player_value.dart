@@ -22,8 +22,6 @@ class FsPlayerValue {
     this.audioChannel = FsAudioChannel.stereo,
     this.subtitleExtraDelay = 0.0,
     this.audioExtraDelay = 0.0,
-    this.bufferingPercent = 0,
-
     this.playbackState = FsPlaybackState.unknown,
     this.firstFrameRendered = false,
     this.seekCompleted = false,
@@ -32,31 +30,29 @@ class FsPlayerValue {
   });
 
   const FsPlayerValue.uninitialized()
-    : this(duration: Duration.zero, isInitialized: false);
+      : this(duration: Duration.zero, isInitialized: false);
 
   const FsPlayerValue.erroneous({this.errorWhat, this.errorExtra})
-    : duration = Duration.zero,
-      size = Size.zero,
-      position = Duration.zero,
-      isCompleted = false,
-      isInitialized = false,
-      isPlaying = false,
-      isLooping = false,
-      isBuffering = false,
-      volume = 1.0,
-      playbackSpeed = 1.0,
-      rotateDegrees = FsRotateDegrees.zero,
-
-      scalingMode = FsScalingMode.aspectFit,
-      audioChannel = FsAudioChannel.stereo,
-      subtitleExtraDelay = 0.0,
-      audioExtraDelay = 0.0,
-      bufferingPercent = 0,
-      playbackState = FsPlaybackState.unknown,
-      firstFrameRendered = false,
-      seekCompleted = false,
-      afterSeekFirstFrame = false,
-      subtitleText = null;
+      : duration = Duration.zero,
+        size = Size.zero,
+        position = Duration.zero,
+        isCompleted = false,
+        isInitialized = false,
+        isPlaying = false,
+        isLooping = false,
+        isBuffering = false,
+        volume = 1.0,
+        playbackSpeed = 1.0,
+        rotateDegrees = FsRotateDegrees.zero,
+        scalingMode = FsScalingMode.aspectFit,
+        audioChannel = FsAudioChannel.stereo,
+        subtitleExtraDelay = 0.0,
+        audioExtraDelay = 0.0,
+        playbackState = FsPlaybackState.unknown,
+        firstFrameRendered = false,
+        seekCompleted = false,
+        afterSeekFirstFrame = false,
+        subtitleText = null;
 
   /// 视频总时长（直播流或未初始化完成时通常为 [Duration.zero]）
   final Duration duration;
@@ -109,9 +105,6 @@ class FsPlayerValue {
   /// 视频画面缩放填充模式（对齐 `FsScalingMode`，如适应屏幕、裁剪铺满、拉伸填充）
   final FsScalingMode scalingMode;
 
-  /// 缓冲百分比 0~100
-  final int bufferingPercent;
-
   /// 底层播放状态机
   final FsPlaybackState playbackState;
 
@@ -141,7 +134,6 @@ class FsPlayerValue {
     Duration? duration,
     Size? size,
     Duration? position,
-
     bool? isInitialized,
     bool? isPlaying,
     bool? isLooping,
@@ -157,13 +149,11 @@ class FsPlayerValue {
     double? audioExtraDelay,
     FsAudioChannel? audioChannel,
     FsScalingMode? scalingMode,
-    int? bufferingPercent,
     FsPlaybackState? playbackState,
     bool? firstFrameRendered,
     bool? seekCompleted,
     bool? afterSeekFirstFrame,
     String? subtitleText,
-    bool clearSubtitle = false,
   }) {
     return FsPlayerValue(
       duration: duration ?? this.duration,
@@ -183,83 +173,81 @@ class FsPlayerValue {
       audioExtraDelay: audioExtraDelay ?? this.audioExtraDelay,
       scalingMode: scalingMode ?? this.scalingMode,
       audioChannel: audioChannel ?? this.audioChannel,
-      bufferingPercent: bufferingPercent ?? this.bufferingPercent,
       playbackState: playbackState ?? this.playbackState,
       firstFrameRendered: firstFrameRendered ?? this.firstFrameRendered,
       seekCompleted: seekCompleted ?? this.seekCompleted,
       afterSeekFirstFrame: afterSeekFirstFrame ?? this.afterSeekFirstFrame,
-      subtitleText: clearSubtitle ? null : (subtitleText ?? this.subtitleText),
+      subtitleText: subtitleText ?? this.subtitleText,
     );
   }
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is FsPlayerValue &&
-          runtimeType == other.runtimeType &&
-          duration == other.duration &&
-          position == other.position &&
-          isPlaying == other.isPlaying &&
-          isLooping == other.isLooping &&
-          isBuffering == other.isBuffering &&
-          volume == other.volume &&
-          playbackSpeed == other.playbackSpeed &&
-          errorWhat == other.errorWhat &&
-          errorExtra == other.errorExtra &&
-          size == other.size &&
-          rotateDegrees == other.rotateDegrees &&
-          isInitialized == other.isInitialized &&
-          isCompleted == other.isCompleted &&
-          audioChannel == other.audioChannel &&
-          subtitleExtraDelay == other.subtitleExtraDelay &&
-          audioExtraDelay == other.audioExtraDelay &&
-          scalingMode == other.scalingMode &&
-          bufferingPercent == other.bufferingPercent &&
-          playbackState == other.playbackState &&
-          firstFrameRendered == other.firstFrameRendered &&
-          seekCompleted == other.seekCompleted &&
-          afterSeekFirstFrame == other.afterSeekFirstFrame &&
-          subtitleText == other.subtitleText;
+          other is FsPlayerValue &&
+              runtimeType == other.runtimeType &&
+              duration == other.duration &&
+              position == other.position &&
+              isPlaying == other.isPlaying &&
+              isLooping == other.isLooping &&
+              isBuffering == other.isBuffering &&
+              volume == other.volume &&
+              playbackSpeed == other.playbackSpeed &&
+              errorWhat == other.errorWhat &&
+              errorExtra == other.errorExtra &&
+              size == other.size &&
+              rotateDegrees == other.rotateDegrees &&
+              isInitialized == other.isInitialized &&
+              isCompleted == other.isCompleted &&
+              audioChannel == other.audioChannel &&
+              subtitleExtraDelay == other.subtitleExtraDelay &&
+              audioExtraDelay == other.audioExtraDelay &&
+              scalingMode == other.scalingMode &&
+              playbackState == other.playbackState &&
+              firstFrameRendered == other.firstFrameRendered &&
+              seekCompleted == other.seekCompleted &&
+              afterSeekFirstFrame == other.afterSeekFirstFrame &&
+              subtitleText == other.subtitleText;
 
   @override
-  int get hashCode => Object.hashAll([
-    duration,
-    position,
-    isPlaying,
-    isLooping,
-    isBuffering,
-    volume,
-    playbackSpeed,
-    errorWhat,
-    errorExtra,
-    size,
-    rotateDegrees,
-    isInitialized,
-    isCompleted,
-    audioChannel,
-    subtitleExtraDelay,
-    audioExtraDelay,
-    scalingMode,
-    bufferingPercent,
-    playbackState,
-    firstFrameRendered,
-    seekCompleted,
-    afterSeekFirstFrame,
-    subtitleText,
-  ]);
+  int get hashCode =>
+      Object.hashAll([
+        duration,
+        position,
+        isPlaying,
+        isLooping,
+        isBuffering,
+        volume,
+        playbackSpeed,
+        errorWhat,
+        errorExtra,
+        size,
+        rotateDegrees,
+        isInitialized,
+        isCompleted,
+        audioChannel,
+        subtitleExtraDelay,
+        audioExtraDelay,
+        scalingMode,
+        playbackState,
+        firstFrameRendered,
+        seekCompleted,
+        afterSeekFirstFrame,
+        subtitleText,
+      ]);
 
   @override
   String toString() =>
       'FsPlayerValue('
-      'duration: $duration, position: $position, '
-      'isInitialized: $isInitialized, isPlaying: $isPlaying, '
-      'isLooping: $isLooping, isBuffering: $isBuffering, '
-      'isCompleted: $isCompleted, volume: $volume, '
-      'playbackSpeed: $playbackSpeed, size: $size, '
-      'rotateDegrees: $rotateDegrees, audioChannel: $audioChannel, '
-      'subtitleExtraDelay: $subtitleExtraDelay, audioExtraDelay: $audioExtraDelay, '
-      'scalingMode: $scalingMode, bufferingPercent: $bufferingPercent, '
-      'playbackState: $playbackState, firstFrameRendered: $firstFrameRendered, '
-      'seekCompleted: $seekCompleted, afterSeekFirstFrame: $afterSeekFirstFrame, '
-      'subtitleText: $subtitleText, errorWhat: $errorWhat, errorExtra: $errorExtra)';
+          'duration: $duration, position: $position, '
+          'isInitialized: $isInitialized, isPlaying: $isPlaying, '
+          'isLooping: $isLooping, isBuffering: $isBuffering, '
+          'isCompleted: $isCompleted, volume: $volume, '
+          'playbackSpeed: $playbackSpeed, size: $size, '
+          'rotateDegrees: $rotateDegrees, audioChannel: $audioChannel, '
+          'subtitleExtraDelay: $subtitleExtraDelay, audioExtraDelay: $audioExtraDelay, '
+          'scalingMode: $scalingMode, '
+          'playbackState: $playbackState, firstFrameRendered: $firstFrameRendered, '
+          'seekCompleted: $seekCompleted, afterSeekFirstFrame: $afterSeekFirstFrame, '
+          'subtitleText: $subtitleText, errorWhat: $errorWhat, errorExtra: $errorExtra)';
 }

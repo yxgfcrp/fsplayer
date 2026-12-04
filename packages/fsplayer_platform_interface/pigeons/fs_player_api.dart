@@ -5,8 +5,8 @@ import 'package:pigeon/pigeon.dart';
     dartOut: 'lib/src/fs_player_api.g.dart',
     kotlinOut: '../fsplayer_android/android/src/main/kotlin/com/play/fsplayer_android/FsPlayerApi.g.kt',
     kotlinOptions: KotlinOptions(package: 'com.play.fsplayer_android'),
-    // swiftOut: '../fs_player_ios/ios/Classes/FsPlayerApi.g.swift',
-    // swiftOptions: SwiftOptions(),
+    swiftOut: '../fsplayer_ios/ios/fsplayer_ios/Sources/fsplayer_ios/FsPlayerApi.g.swift',
+    swiftOptions: SwiftOptions(),
   ),
 )
 enum PlatformFsSourceType { file, contentUri, network }
@@ -75,7 +75,6 @@ class PlatformFsOption {
 enum PlatformFsVideoEventType {
   initialized,
   completed,
-  bufferingUpdate,
   bufferingStart,
   bufferingEnd,
   seekComplete,
@@ -252,7 +251,7 @@ abstract class FsPlayerApi {
 
   void deselectTrack(int playerId, int index);
 
-  int getSelectedTrack(int playerId, int trackType);
+  int getSelectedTrack(int playerId, PlatformFsTrackType trackType);
 
   @async
   Uint8List? snapshot(int playerId, PlatformFsSnapshotType type);
