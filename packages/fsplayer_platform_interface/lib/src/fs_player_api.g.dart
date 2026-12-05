@@ -418,6 +418,66 @@ class PlatformFsAudioPcmEvent {
   }
 }
 
+class PlatformFsPlaybackMetrics {
+  PlatformFsPlaybackMetrics({
+    required this.tcpSpeedBytesPerSec,
+    required this.videoCachedDurationMs,
+    required this.audioCachedDurationMs,
+    required this.isHdrContent,
+  });
+
+  int tcpSpeedBytesPerSec;
+
+  int videoCachedDurationMs;
+
+  int audioCachedDurationMs;
+
+  bool isHdrContent;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      tcpSpeedBytesPerSec,
+      videoCachedDurationMs,
+      audioCachedDurationMs,
+      isHdrContent,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static PlatformFsPlaybackMetrics decode(Object result) {
+    result as List<Object?>;
+    return PlatformFsPlaybackMetrics(
+      tcpSpeedBytesPerSec: result[0]! as int,
+      videoCachedDurationMs: result[1]! as int,
+      audioCachedDurationMs: result[2]! as int,
+      isHdrContent: result[3]! as bool,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! PlatformFsPlaybackMetrics || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(tcpSpeedBytesPerSec, other.tcpSpeedBytesPerSec) && _deepEquals(videoCachedDurationMs, other.videoCachedDurationMs) && _deepEquals(audioCachedDurationMs, other.audioCachedDurationMs) && _deepEquals(isHdrContent, other.isHdrContent);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'PlatformFsPlaybackMetrics(tcpSpeedBytesPerSec: $tcpSpeedBytesPerSec, videoCachedDurationMs: $videoCachedDurationMs, audioCachedDurationMs: $audioCachedDurationMs, isHdrContent: $isHdrContent)';
+  }
+}
+
 class PlatformFsCreateRequest {
   PlatformFsCreateRequest({
     required this.uri,
@@ -770,17 +830,20 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is PlatformFsAudioPcmEvent) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    }    else if (value is PlatformFsCreateRequest) {
+    }    else if (value is PlatformFsPlaybackMetrics) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    }    else if (value is PlatformFsSubtitleConfig) {
+    }    else if (value is PlatformFsCreateRequest) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    }    else if (value is PlatformFsRotateDegrees) {
+    }    else if (value is PlatformFsSubtitleConfig) {
       buffer.putUint8(144);
       writeValue(buffer, value.encode());
-    }    else if (value is PlatformFsTrackInfo) {
+    }    else if (value is PlatformFsRotateDegrees) {
       buffer.putUint8(145);
+      writeValue(buffer, value.encode());
+    }    else if (value is PlatformFsTrackInfo) {
+      buffer.putUint8(146);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -827,12 +890,14 @@ class _PigeonCodec extends StandardMessageCodec {
       case 141:
         return PlatformFsAudioPcmEvent.decode(readValue(buffer)!);
       case 142:
-        return PlatformFsCreateRequest.decode(readValue(buffer)!);
+        return PlatformFsPlaybackMetrics.decode(readValue(buffer)!);
       case 143:
-        return PlatformFsSubtitleConfig.decode(readValue(buffer)!);
+        return PlatformFsCreateRequest.decode(readValue(buffer)!);
       case 144:
-        return PlatformFsRotateDegrees.decode(readValue(buffer)!);
+        return PlatformFsSubtitleConfig.decode(readValue(buffer)!);
       case 145:
+        return PlatformFsRotateDegrees.decode(readValue(buffer)!);
+      case 146:
         return PlatformFsTrackInfo.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -945,14 +1010,14 @@ class FsPlayerApi {
     ;
   }
 
-  Future<void> seekTo(int playerId, int positionMs) async {
+  Future<void> seekTo(int playerId, int positionMs, bool accurate) async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.seekTo$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(
       pigeonVar_channelName,
       pigeonChannelCodec,
       binaryMessenger: pigeonVar_binaryMessenger,
     );
-    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, positionMs]);
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, positionMs, accurate]);
     final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
     _extractReplyValueOrThrow(
         pigeonVar_replyList,
@@ -1501,6 +1566,128 @@ class FsPlayerApi {
         isNullValid: true,
     )
     ;
+  }
+
+  Future<void> setBackgroundImage(int playerId, Uint8List? imageBytes) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundImage$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, imageBytes]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setBackgroundBlur(int playerId, int iterations, double sigma) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundBlur$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, iterations, sigma]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> setBackgroundColor(int playerId, int color) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundColor$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, color]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<void> httpHookReconnect(int playerId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.httpHookReconnect$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+  }
+
+  Future<int> startFastRecord(int playerId, String path) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.startFastRecord$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId, path]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as int;
+  }
+
+  Future<int> stopFastRecord(int playerId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.stopFastRecord$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as int;
+  }
+
+  Future<PlatformFsPlaybackMetrics> getPlaybackMetrics(int playerId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.getPlaybackMetrics$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[playerId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as PlatformFsPlaybackMetrics;
   }
 }
 

@@ -1,11 +1,12 @@
-package com.play.fsplayer_android.croe
+package com.play.fsplayer_android.core
+
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.SystemClock
 import androidx.core.net.toUri
 import com.debugly.fsplayer.player.FSMeta
 import com.debugly.fsplayer.player.FSPlayer
-
 import com.debugly.fsplayer.player.FSSubtitlePreference
 import com.debugly.fsplayer.player.IMediaPlayer
 import com.play.fsplayer_android.PlatformFsAudioChannel
@@ -23,7 +24,6 @@ import com.play.fsplayer_android.PlatformFsTrackInfo
 import com.play.fsplayer_android.PlatformFsTrackType
 import com.play.fsplayer_android.PlatformFsVideoEvent
 import com.play.fsplayer_android.PlatformFsVideoEventType
-
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -43,6 +43,8 @@ abstract class FsVideoPlayer(
     @Volatile
     private var isAudioPcmEnabled = false
 
+    @Volatile
+    private var lastPcmSendTimeMs = 0L
 
     init {
         request.options.forEach { opt -> applyOption(opt) }
@@ -72,8 +74,7 @@ abstract class FsVideoPlayer(
         player.prepareAsync()
     }
 
-
-    //Surface 缓冲区尺寸，PlatformView 模式默认空实现
+    // Surface 缓冲区尺寸，PlatformView 模式默认空实现
     open fun setSurfaceSize(width: Int, height: Int) {}
 
     open fun dispose() {
@@ -82,7 +83,7 @@ abstract class FsVideoPlayer(
 
         isAudioPcmEnabled = false
         player.setOnAudioSamplesListener(null)
-
+        runCatching { player.stopFastRecord() }
         player.reset()
         player.setSurface(null)
         player.release()
@@ -152,21 +153,16 @@ abstract class FsVideoPlayer(
 
     // ========== 专有功能（截图 / 缩放 / 字幕 / 声道） ==========
 
-    fun takeSnapshot(type: PlatformFsSnapshotType): ByteArray? {
+    fun takeSnapshot(type: PlatformFsSnapshotType): ByteArray? = runCatching {
         if (isDisposed) return null
-        return try {
-            val nativeType = when (type) {
-                PlatformFsSnapshotType.ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_ORIGIN
-                PlatformFsSnapshotType.SCREEN -> FSPlayer.FS_SNAPSHOT_TYPE_SCREEN
-                PlatformFsSnapshotType.EFFECT_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_ORIGIN
-                PlatformFsSnapshotType.EFFECT_SUBTITLE_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_SUBTITLE_ORIGIN
-            }
-            if (isDisposed) return null
-            player.getSnapshot(nativeType)?.toByteArray()
-        } catch (_: Exception) {
-            null
+        val nativeType = when (type) {
+            PlatformFsSnapshotType.ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_ORIGIN
+            PlatformFsSnapshotType.SCREEN -> FSPlayer.FS_SNAPSHOT_TYPE_SCREEN
+            PlatformFsSnapshotType.EFFECT_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_ORIGIN
+            PlatformFsSnapshotType.EFFECT_SUBTITLE_ORIGIN -> FSPlayer.FS_SNAPSHOT_TYPE_EFFECT_SUBTITLE_ORIGIN
         }
-    }
+        if (isDisposed) null else player.getSnapshot(nativeType)?.toByteArray()
+    }.getOrNull() // 发生任何异常自动返回 null
 
     fun setAudioPcmEnabled(enabled: Boolean) {
         if (isDisposed) return
@@ -175,6 +171,7 @@ abstract class FsVideoPlayer(
         if (!enabled) {
             player.setOnAudioSamplesListener(null)
             pcmQueuingSink.clearIf { it.playerId == playerId }
+            lastPcmSendTimeMs = 0L
             return
         }
 
@@ -182,7 +179,9 @@ abstract class FsVideoPlayer(
             if (isDisposed || !isAudioPcmEnabled) return@setOnAudioSamplesListener
 
             if (samples == null) {
-                // 缓冲区清空信号（如 Seek 或切音轨）
+                // 缓冲区清空信号（如 Seek 或切音轨）：先清理旧音频帧，确保立即触发清空
+                pcmQueuingSink.clearIf { it.playerId == playerId }
+                lastPcmSendTimeMs = 0L
                 pcmQueuingSink.success(
                     PlatformFsAudioPcmEvent(
                         playerId = playerId,
@@ -195,12 +194,16 @@ abstract class FsVideoPlayer(
                 return@setOnAudioSamplesListener
             }
 
-            // 将 short[] 零拷贝逻辑转为小端序 ByteArray
+            // 波形渲染节流（约 30 FPS）：拦截高频回调，减少 ByteBuffer 分配与跨端通信压力
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastPcmSendTimeMs < 33L) return@setOnAudioSamplesListener
+            lastPcmSendTimeMs = now
+
+            // 将 short[] 转为小端序 ByteArray
             val byteBuffer = ByteBuffer.allocate(samples.size * 2)
                 .order(ByteOrder.LITTLE_ENDIAN)
             byteBuffer.asShortBuffer().put(samples)
 
-            // QueuingPigeonEventSink 内部已经帮你处理好了切回主线程（mainHandler.post），直接调用即可！
             pcmQueuingSink.success(
                 PlatformFsAudioPcmEvent(
                     playerId = playerId,
@@ -277,7 +280,6 @@ abstract class FsVideoPlayer(
     }
 
     // ========== 事件监听器 ==========
-
     private fun setupListeners(autoPlay: Boolean) {
         player.setOnPreparedListener {
             queuingSink.success(
@@ -294,7 +296,6 @@ abstract class FsVideoPlayer(
             )
             if (autoPlay) player.start()
         }
-
         player.setOnCompletionListener {
             queuingSink.success(
                 PlatformFsVideoEvent(
@@ -303,7 +304,6 @@ abstract class FsVideoPlayer(
                 )
             )
         }
-
         player.setOnErrorListener { _, what, extra ->
             queuingSink.success(
                 PlatformFsVideoEvent(
@@ -315,9 +315,6 @@ abstract class FsVideoPlayer(
             )
             true
         }
-
-
-
         player.setOnInfoListener { _, what, extra ->
             when (what) {
                 IMediaPlayer.MEDIA_INFO_BUFFERING_START -> queuingSink.success(

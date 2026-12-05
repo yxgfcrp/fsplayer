@@ -3,9 +3,11 @@ import 'package:pigeon/pigeon.dart';
 @ConfigurePigeon(
   PigeonOptions(
     dartOut: 'lib/src/fs_player_api.g.dart',
-    kotlinOut: '../fsplayer_android/android/src/main/kotlin/com/play/fsplayer_android/FsPlayerApi.g.kt',
+    kotlinOut:
+        '../fsplayer_android/android/src/main/kotlin/com/play/fsplayer_android/FsPlayerApi.g.kt',
     kotlinOptions: KotlinOptions(package: 'com.play.fsplayer_android'),
-    swiftOut: '../fsplayer_ios/ios/fsplayer_ios/Sources/fsplayer_ios/FsPlayerApi.g.swift',
+    swiftOut:
+        '../fsplayer_ios/ios/fsplayer_ios/Sources/fsplayer_ios/FsPlayerApi.g.swift',
     swiftOptions: SwiftOptions(),
   ),
 )
@@ -139,6 +141,20 @@ class PlatformFsAudioPcmEvent {
   bool isFlushed;
 }
 
+class PlatformFsPlaybackMetrics {
+  PlatformFsPlaybackMetrics({
+    required this.tcpSpeedBytesPerSec,
+    required this.videoCachedDurationMs,
+    required this.audioCachedDurationMs,
+    required this.isHdrContent,
+  });
+
+  int tcpSpeedBytesPerSec;
+  int videoCachedDurationMs;
+  int audioCachedDurationMs;
+  bool isHdrContent;
+}
+
 class PlatformFsCreateRequest {
   PlatformFsCreateRequest({
     required this.uri,
@@ -229,7 +245,7 @@ abstract class FsPlayerApi {
 
   void stop(int playerId);
 
-  void seekTo(int playerId, int positionMs);
+  void seekTo(int playerId, int positionMs, bool accurate);
 
   void setVolume(int playerId, double left, double right);
 
@@ -298,6 +314,20 @@ abstract class FsPlayerApi {
   void setLogLevel(int playerId, PlatformFsLogLevel level);
 
   void setAudioPcmEnabled(int playerId, bool enabled);
+
+  void setBackgroundImage(int playerId, Uint8List? imageBytes);
+
+  void setBackgroundBlur(int playerId, int iterations, double sigma);
+
+  void setBackgroundColor(int playerId, int color);
+
+  void httpHookReconnect(int playerId);
+
+  int startFastRecord(int playerId, String path);
+
+  int stopFastRecord(int playerId);
+
+  PlatformFsPlaybackMetrics getPlaybackMetrics(int playerId);
 }
 
 @EventChannelApi()

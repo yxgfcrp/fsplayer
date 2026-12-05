@@ -10,11 +10,26 @@
 
 ## 核心特性
 
-* **强劲内核**：基于 `debugly/fsplayer`（FFmpeg 8.1.2），支持 4K、HDR、AV1、AVS3 解码与透明视频。
-* **硬件加速**：Android 支持 Vulkan / OpenGL ES 3（适配 16 KB 内存页）；Apple 平台采用 Metal 零拷贝渲染。
-* **全能字幕与音轨**：支持内嵌/外挂字幕（ASS/SRT/WebVTT/PGS）、多轨道切换及音画/字幕延迟微调。
-* **多协议支持**：支持 HTTP(S)、HLS、RTSP、RTMP、本地文件、`ContentUri`、SMB 局域网及蓝光 ISO/BDMV。
-* **画面与控制**：支持缩放模式、三轴旋转、色彩调节、逐帧步进及实时截图。
+* **强劲解码内核**：基于 `debugly/fsplayer`（FFmpeg 8.1.2），全面支持 4K、HDR、AV1、AVS3 编码及带透明通道（Alpha）的视频播放。
+* **多端硬件加速**：Android 支持 Vulkan / OpenGL ES 3（原生适配 16 KB 内存页）；Apple 平台采用 Metal 零拷贝渲染，兼顾高画质与低功耗。
+* **双模式渲染引擎**：支持 `textureView`（外接纹理）与 `platformView`（原生视图）灵活切换，适配列表滑动与复杂特效等不同业务场景。
+* **全能字幕与音轨**：支持内嵌及外挂字幕（ASS/SRT/WebVTT/PGS）、动态样式调节、多音轨/字幕轨切换，以及音画与字幕的毫秒级延迟微调。
+* **多协议与流媒体**：无缝支持 HTTP(S)、HLS、RTSP、RTMP、本地文件、`ContentUri`、SMB 局域网及蓝光 ISO/BDMV。
+* **画面控制与音频流**：提供缩放模式、三轴空间旋转、色彩滤镜调节、逐帧步进、多类型截图，以及实时原始 PCM 音频采样流输出。
+
+## 渲染视图模式说明（Texture vs PlatformView）
+
+插件在初始化 `FsPlayerController` 时支持通过 `viewType` 指定渲染模式（默认为 `FsVideoViewType.textureView`）：
+
+| 渲染模式 | 底层机制 | 适用场景与平台差异 |
+| :--- | :--- | :--- |
+| **`textureView`（默认）** | Flutter 外接纹理渲染 | 性能最佳，完美支持列表滑动、圆角裁剪及 Flutter 层级随意叠加。<br>**注意（iOS 限制）**：iOS 端在此模式下仅输出解码后的原始视频帧（`CVPixelBuffer`），**不支持**内嵌/外挂字幕渲染、色彩调节、画面三轴旋转及带特效截图。 |
+| **`platformView`** | 原生视图嵌入（Android 为 `SurfaceView`，iOS 为 `UIKitView`） | **在 iOS 平台上使用字幕、色彩滤镜、画面旋转或特效截图时，必须使用此模式。** |
+
+> [!NOTE]
+> **关于 iOS 端 `platformView` 模式的说明**
+> 本插件的 `platformView` 模式仅嵌入原生视频画面渲染层（`UIView` / Metal 渲染画布），**不包含任何原生自带的播放控制栏（HUD）、进度条或系统手势组件**。所有播放控制 UI（如进度条、全屏按钮、手势调节等）均完全交由开发者在 Flutter 层自由定制与叠加。
+
 
 ## 安装
 
@@ -23,12 +38,14 @@ dependencies:
   fsplayer: ^1.0.0
 ```
 
-## ⚠️ 包体积优化（自定义编译引入）
+## 📦 包体积说明与按需裁剪
 
-默认内置全量编解码器会导致包体积相对较大。若对安装包体积有要求，可前往 **[debugly/fsplayer](https://github.com/debugly/fsplayer/)** 查阅文档自行按需编译对应端产物后引入：
-* 下载Flutter版FsPlayer源码自行替换下面内容
-* **Android**：将自行编译生成的 `.aar` 放入插件 `android/libs/` 目录，并在 `android/build.gradle` 中通过 AAR 方式引入。
-* **iOS / macOS**：将自行编译生成的 `FSPlayer.xcframework` 放入 `ios/Frameworks/`（或 `macos/Frameworks/`）目录，通过 `xcframework` 方式引入。
+为保证开箱即用的全格式播放体验，插件默认集成了包含完整 FFmpeg 编解码器的原生依赖，因此会增加一定的安装包体积。
+
+如果您的业务场景仅需支持特定音视频格式，或对 App 安装包体积有严格限制，可前往 **[debugly/fsplayer](https://github.com/debugly/fsplayer/)** 参考官方编译文档，按需裁剪编解码器并编译生成精简版原生产物，随后通过本地引入替换默认依赖：
+
+* **Android 端**：将自定义编译的 `.aar` 放入宿主项目或插件的 `android/libs/` 目录，并在 `build.gradle` 中替换为本地 AAR 依赖。
+* **iOS / macOS 端**：将自定义编译的 `FSPlayer.xcframework` 放入 `ios/Frameworks/`（或 `macos/Frameworks/`）目录，在 `.podspec` 中切换为本地 Framework 引用。
 
 ## 快速上手
 
@@ -74,7 +91,7 @@ class _FsVideoDemoState extends State<FsVideoDemo> {
             ? FsPlayer(
                 _controller,
                 width: MediaQuery.of(context).size.width,
-                height: 240,
+                height: 250,
               )
             : const CircularProgressIndicator(),
       ),
@@ -87,7 +104,7 @@ class _FsVideoDemoState extends State<FsVideoDemo> {
 }
 ```
 
-### 2. 常用高级 API 速查
+### 2. 常用 API 速查
 
 ```dart
 // 播放控制
@@ -123,14 +140,12 @@ final Uint8List? img = await _controller.snapshot();          // 实时截图
 | `isCompleted` | `bool` | 是否已播放结束 |
 | `duration` / `position` | `Duration` | 视频总时长 / 当前播放进度 |
 | `size` / `aspectRatio` | `Size` / `double` | 视频原始像素尺寸 / 宽高比 |
-| `bufferingPercent` | `int` | 当前缓冲进度百分比（`0~100`） |
 | `firstFrameRendered` | `bool` | 首帧画面是否已渲染 |
 | `seekCompleted` | `bool` | Seek 操作是否完成 |
 | `afterSeekFirstFrame` | `bool` | Seek 后的首帧画面是否已渲染 |
 | `subtitleText` | `String?` | 当前时间点的字幕文本 |
 | `hasError` / `errorWhat` / `errorExtra` | `bool` / `int?` | 是否发生错误及底层错误码 |
 
-## 致谢与协议
+## 致谢
 
 * 底层内核基于 **[debugly/fsplayer](https://github.com)**，感谢原作者的开源贡献。
-* 底层 `FSPlayer` 内核遵循 **LGPL-2.1-or-later** 开源协议。

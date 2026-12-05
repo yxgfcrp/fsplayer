@@ -556,6 +556,55 @@ data class PlatformFsAudioPcmEvent (
 }
 
 /** Generated class from Pigeon that represents data sent in messages. */
+data class PlatformFsPlaybackMetrics (
+  val tcpSpeedBytesPerSec: Long,
+  val videoCachedDurationMs: Long,
+  val audioCachedDurationMs: Long,
+  val isHdrContent: Boolean
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): PlatformFsPlaybackMetrics {
+      val tcpSpeedBytesPerSec = pigeonVar_list[0] as Long
+      val videoCachedDurationMs = pigeonVar_list[1] as Long
+      val audioCachedDurationMs = pigeonVar_list[2] as Long
+      val isHdrContent = pigeonVar_list[3] as Boolean
+      return PlatformFsPlaybackMetrics(tcpSpeedBytesPerSec, videoCachedDurationMs, audioCachedDurationMs, isHdrContent)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      tcpSpeedBytesPerSec,
+      videoCachedDurationMs,
+      audioCachedDurationMs,
+      isHdrContent,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as PlatformFsPlaybackMetrics
+    return FsPlayerApiPigeonUtils.deepEquals(this.tcpSpeedBytesPerSec, other.tcpSpeedBytesPerSec) && FsPlayerApiPigeonUtils.deepEquals(this.videoCachedDurationMs, other.videoCachedDurationMs) && FsPlayerApiPigeonUtils.deepEquals(this.audioCachedDurationMs, other.audioCachedDurationMs) && FsPlayerApiPigeonUtils.deepEquals(this.isHdrContent, other.isHdrContent)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.tcpSpeedBytesPerSec)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.videoCachedDurationMs)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.audioCachedDurationMs)
+    result = 31 * result + FsPlayerApiPigeonUtils.deepHash(this.isHdrContent)
+    return result
+  }
+  override fun toString(): String {
+    return "PlatformFsPlaybackMetrics(tcpSpeedBytesPerSec=$tcpSpeedBytesPerSec, videoCachedDurationMs=$videoCachedDurationMs, audioCachedDurationMs=$audioCachedDurationMs, isHdrContent=$isHdrContent)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
 data class PlatformFsCreateRequest (
   val uri: String,
   val autoPlay: Boolean,
@@ -872,20 +921,25 @@ private open class FsPlayerApiPigeonCodec : StandardMessageCodec() {
       }
       142.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlatformFsCreateRequest.fromList(it)
+          PlatformFsPlaybackMetrics.fromList(it)
         }
       }
       143.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlatformFsSubtitleConfig.fromList(it)
+          PlatformFsCreateRequest.fromList(it)
         }
       }
       144.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          PlatformFsRotateDegrees.fromList(it)
+          PlatformFsSubtitleConfig.fromList(it)
         }
       }
       145.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          PlatformFsRotateDegrees.fromList(it)
+        }
+      }
+      146.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           PlatformFsTrackInfo.fromList(it)
         }
@@ -947,20 +1001,24 @@ private open class FsPlayerApiPigeonCodec : StandardMessageCodec() {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is PlatformFsCreateRequest -> {
+      is PlatformFsPlaybackMetrics -> {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is PlatformFsSubtitleConfig -> {
+      is PlatformFsCreateRequest -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is PlatformFsRotateDegrees -> {
+      is PlatformFsSubtitleConfig -> {
         stream.write(144)
         writeValue(stream, value.toList())
       }
-      is PlatformFsTrackInfo -> {
+      is PlatformFsRotateDegrees -> {
         stream.write(145)
+        writeValue(stream, value.toList())
+      }
+      is PlatformFsTrackInfo -> {
+        stream.write(146)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -978,7 +1036,7 @@ interface FsPlayerApi {
   fun play(playerId: Long)
   fun pause(playerId: Long)
   fun stop(playerId: Long)
-  fun seekTo(playerId: Long, positionMs: Long)
+  fun seekTo(playerId: Long, positionMs: Long, accurate: Boolean)
   fun setVolume(playerId: Long, left: Double, right: Double)
   fun setLooping(playerId: Long, looping: Boolean)
   fun setPlaybackSpeed(playerId: Long, speed: Double)
@@ -1010,6 +1068,13 @@ interface FsPlayerApi {
   fun setSurfaceSize(playerId: Long, width: Long, height: Long)
   fun setLogLevel(playerId: Long, level: PlatformFsLogLevel)
   fun setAudioPcmEnabled(playerId: Long, enabled: Boolean)
+  fun setBackgroundImage(playerId: Long, imageBytes: ByteArray?)
+  fun setBackgroundBlur(playerId: Long, iterations: Long, sigma: Double)
+  fun setBackgroundColor(playerId: Long, color: Long)
+  fun httpHookReconnect(playerId: Long)
+  fun startFastRecord(playerId: Long, path: String): Long
+  fun stopFastRecord(playerId: Long): Long
+  fun getPlaybackMetrics(playerId: Long): PlatformFsPlaybackMetrics
 
   companion object {
     /** The codec used by FsPlayerApi. */
@@ -1116,8 +1181,9 @@ interface FsPlayerApi {
             val args = message as List<Any?>
             val playerIdArg = args[0] as Long
             val positionMsArg = args[1] as Long
+            val accurateArg = args[2] as Boolean
             val wrapped: List<Any?> = try {
-              api.seekTo(playerIdArg, positionMsArg)
+              api.seekTo(playerIdArg, positionMsArg, accurateArg)
               listOf(null)
             } catch (exception: Throwable) {
               FsPlayerApiPigeonUtils.wrapError(exception)
@@ -1692,6 +1758,134 @@ interface FsPlayerApi {
             val wrapped: List<Any?> = try {
               api.setAudioPcmEnabled(playerIdArg, enabledArg)
               listOf(null)
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundImage$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val imageBytesArg = args[1] as ByteArray?
+            val wrapped: List<Any?> = try {
+              api.setBackgroundImage(playerIdArg, imageBytesArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundBlur$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val iterationsArg = args[1] as Long
+            val sigmaArg = args[2] as Double
+            val wrapped: List<Any?> = try {
+              api.setBackgroundBlur(playerIdArg, iterationsArg, sigmaArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundColor$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val colorArg = args[1] as Long
+            val wrapped: List<Any?> = try {
+              api.setBackgroundColor(playerIdArg, colorArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.httpHookReconnect$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              api.httpHookReconnect(playerIdArg)
+              listOf(null)
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.startFastRecord$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val pathArg = args[1] as String
+            val wrapped: List<Any?> = try {
+              listOf(api.startFastRecord(playerIdArg, pathArg))
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.stopFastRecord$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              listOf(api.stopFastRecord(playerIdArg))
+            } catch (exception: Throwable) {
+              FsPlayerApiPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.getPlaybackMetrics$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val playerIdArg = args[0] as Long
+            val wrapped: List<Any?> = try {
+              listOf(api.getPlaybackMetrics(playerIdArg))
             } catch (exception: Throwable) {
               FsPlayerApiPigeonUtils.wrapError(exception)
             }

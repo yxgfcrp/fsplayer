@@ -1,32 +1,34 @@
-package com.play.fsplayer_android.croe
-
+package com.play.fsplayer_android.core
 import android.os.Handler
 import android.os.Looper
 import com.play.fsplayer_android.PigeonEventSink
 
-class QueuingPigeonEventSink<T> {
-    private var delegate: PigeonEventSink<T>? = null
+class QueuingPigeonEventSink<T>(private val maxQueueSize: Int = 50) {
     private val eventQueue = ArrayDeque<T>()
-    private var done = false
+    private var delegate: PigeonEventSink<T>? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     fun setDelegate(sink: PigeonEventSink<T>?) {
         synchronized(eventQueue) {
             delegate = sink
         }
-        maybeFlush()
+        if (sink != null) {
+            maybeFlush()
+        }
     }
 
     fun success(event: T) {
+        val shouldFlush: Boolean
         synchronized(eventQueue) {
-            if (done) return
-            // 防止高频流（如 PCM）在无监听者时无限积压导致 OOM
-            if (delegate == null && eventQueue.size >= 50) {
+            if (delegate == null && eventQueue.size >= maxQueueSize) {
                 eventQueue.removeFirst()
             }
             eventQueue.addLast(event)
+            shouldFlush = (delegate != null)
         }
-        maybeFlush()
+        if (shouldFlush) {
+            maybeFlush()
+        }
     }
 
     fun clearIf(predicate: (T) -> Boolean) {
@@ -35,15 +37,7 @@ class QueuingPigeonEventSink<T> {
         }
     }
 
-    fun endOfStream() {
-        synchronized(eventQueue) {
-            done = true
-        }
-        maybeFlush()
-    }
-
     private fun maybeFlush() {
-        // 确保 PigeonEventSink 永远在 Android 主线程调用，防止跨线程崩溃
         if (Looper.myLooper() != Looper.getMainLooper()) {
             mainHandler.post { maybeFlush() }
             return
@@ -53,9 +47,6 @@ class QueuingPigeonEventSink<T> {
             val target = delegate ?: return
             while (eventQueue.isNotEmpty()) {
                 target.success(eventQueue.removeFirst())
-            }
-            if (done) {
-                target.endOfStream()
             }
         }
     }

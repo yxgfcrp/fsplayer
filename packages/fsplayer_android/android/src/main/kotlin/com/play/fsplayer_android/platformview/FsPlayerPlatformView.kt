@@ -4,7 +4,7 @@ import android.content.Context
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
-import com.play.fsplayer_android.croe.FsVideoPlayer
+import com.play.fsplayer_android.core.FsVideoPlayer
 import io.flutter.plugin.platform.PlatformView
 
 class FsPlayerPlatformView(
@@ -19,19 +19,25 @@ class FsPlayerPlatformView(
     override fun getView(): View = surfaceView
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        videoPlayer?.player?.setDisplay(holder)
+        try {
+            videoPlayer?.player?.setDisplay(holder)
+        } catch (_: Exception) {
+        }
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        videoPlayer?.player?.setDisplay(holder)
+        videoPlayer?.player?.refreshPicture()
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
-        videoPlayer?.player?.setDisplay(null)
+        try {
+            videoPlayer?.player?.setDisplay(null)
+        } catch (_: Exception) {
+        }
     }
 
     override fun dispose() {
         surfaceView.holder.removeCallback(this)
-        videoPlayer?.player?.setDisplay(null)
+        runCatching { videoPlayer?.player?.setDisplay(null) }
     }
 }

@@ -24,8 +24,8 @@ abstract class PigeonFsPlayerPlatform extends FsPlayerPlatform {
   /// 记录每个播放器创建时选用的渲染视图模式（playerId -> FsVideoViewType）
   final _viewTypes = <int, FsVideoViewType>{};
 
-  final _pcmControllers = <int, StreamController<FsAudioPcmEvent>>{};
   final _pcmSubscriptions = <int, StreamSubscription<dynamic>>{};
+  final _pcmControllers = <int, StreamController<FsAudioPcmEvent>>{};
 
   // ==================== 生命周期 ====================
 
@@ -169,8 +169,12 @@ abstract class PigeonFsPlayerPlatform extends FsPlayerPlatform {
   Future<void> stop(int playerId) => _api.stop(playerId);
 
   @override
-  Future<void> seekTo(int playerId, Duration position) =>
-      _api.seekTo(playerId, position.inMilliseconds);
+  Future<void> seekTo(
+    int playerId,
+    Duration position, {
+    bool accurate = false,
+  }) =>
+      _api.seekTo(playerId, position.inMilliseconds, accurate);
 
   @override
   Future<void> setVolume(int playerId, double volume) =>
@@ -271,6 +275,13 @@ abstract class PigeonFsPlayerPlatform extends FsPlayerPlatform {
   }
 
   @override
+  Future<int> startFastRecord(int playerId, String path) =>
+      _api.startFastRecord(playerId, path);
+
+  @override
+  Future<int> stopFastRecord(int playerId) => _api.stopFastRecord(playerId);
+
+  @override
   Future<void> setScalingMode(int playerId, FsScalingMode mode) =>
       _api.setScalingMode(playerId, _toPigeonScalingMode(mode));
 
@@ -288,6 +299,37 @@ abstract class PigeonFsPlayerPlatform extends FsPlayerPlatform {
     required double contrast,
   }) =>
       _api.setColorPreference(playerId, brightness, saturation, contrast);
+
+  @override
+  Future<void> setBackgroundImage(int playerId, Uint8List? imageBytes) =>
+      _api.setBackgroundImage(playerId, imageBytes);
+
+  @override
+  Future<void> setBackgroundBlur(
+    int playerId, {
+    int iterations = 3,
+    double sigma = 30.0,
+  }) =>
+      _api.setBackgroundBlur(playerId, iterations, sigma);
+
+  @override
+  Future<void> setBackgroundColor(int playerId, Color color) =>
+      _api.setBackgroundColor(playerId, color.toARGB32());
+
+  @override
+  Future<void> httpHookReconnect(int playerId) =>
+      _api.httpHookReconnect(playerId);
+
+  @override
+  Future<FsPlaybackMetrics> getPlaybackMetrics(int playerId) async {
+    final raw = await _api.getPlaybackMetrics(playerId);
+    return FsPlaybackMetrics(
+      tcpSpeedBytesPerSec: raw.tcpSpeedBytesPerSec,
+      videoCachedDurationMs: raw.videoCachedDurationMs,
+      audioCachedDurationMs: raw.audioCachedDurationMs,
+      isHdrContent: raw.isHdrContent,
+    );
+  }
 
   // ==================== 字幕与音画延迟 ====================
 

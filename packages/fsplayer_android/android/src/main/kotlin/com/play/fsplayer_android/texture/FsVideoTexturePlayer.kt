@@ -1,11 +1,12 @@
 package com.play.fsplayer_android.texture
 
+
 import android.content.Context
-import com.play.fsplayer_android.croe.FsVideoPlayer
+import com.play.fsplayer_android.core.FsVideoPlayer
 import com.play.fsplayer_android.PlatformFsAudioPcmEvent
 import com.play.fsplayer_android.PlatformFsCreateRequest
 import com.play.fsplayer_android.PlatformFsVideoEvent
-import com.play.fsplayer_android.croe.QueuingPigeonEventSink
+import com.play.fsplayer_android.core.QueuingPigeonEventSink
 import io.flutter.view.TextureRegistry
 
 class FsVideoTexturePlayer(
@@ -28,10 +29,11 @@ class FsVideoTexturePlayer(
                 lastSize?.let { (w, h) ->
                     producer.setSize(w, h)
                 }
-                player.setSurface(producer.surface)
-
+                runCatching { player.setSurface(producer.surface) }
             }
         })
+
+
         startPrepare()
     }
 
@@ -41,7 +43,7 @@ class FsVideoTexturePlayer(
         if (lastSize == (w to h)) return
         lastSize = w to h
         producer.setSize(w, h)
-        player.setSurface(producer.surface)
+        runCatching { player.setSurface(producer.surface) }
     }
 
     override fun dispose() {

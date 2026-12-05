@@ -1,12 +1,13 @@
 package com.play.fsplayer_android.platformview
 
-import android.content.Context
 
-import com.play.fsplayer_android.croe.FsVideoPlayer
+import android.content.Context
+import com.play.fsplayer_android.core.FsVideoPlayer
 import com.play.fsplayer_android.PlatformFsAudioPcmEvent
 import com.play.fsplayer_android.PlatformFsCreateRequest
 import com.play.fsplayer_android.PlatformFsVideoEvent
-import com.play.fsplayer_android.croe.QueuingPigeonEventSink
+import com.play.fsplayer_android.core.QueuingPigeonEventSink
+
 
 class FsVideoPlatformViewPlayer(
     context: Context,

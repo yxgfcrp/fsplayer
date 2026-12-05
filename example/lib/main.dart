@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:fsplayer/fsplayer.dart';
 
-
 class _PcmDebugInfo {
   const _PcmDebugInfo({
     this.sampleRate = 0,
@@ -28,7 +27,6 @@ class _PcmDebugInfo {
 const String kVideoUrl =
     'https://sf1-cdn-tos.huoshanstatic.com/obj/media-fe/xgplayer_doc_video/hls/xgplayer-demo.m3u8';
 const String kSubtitleUrl = '在线字幕url';
-
 
 final List<FsOption> kDefaultOptions = [
   FsOption.player('videotoolbox', 1),
@@ -126,16 +124,14 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
   FsVideoViewType _currentViewType = FsVideoViewType.textureView;
   String _statusLog = '准备初始化...';
-
-
+  bool _isRecording = false;
+  String? _lastRecordPath;
   double _speed = 1.0;
   double _volume = 1.0;
   double _brightness = 1.0;
   double _saturation = 1.0;
   double _contrast = 1.0;
-  double _rotX = 0,
-      _rotY = 0,
-      _rotZ = 0;
+  double _rotX = 0, _rotY = 0, _rotZ = 0;
 
   // PCM
   StreamSubscription<FsAudioPcmEvent>? _pcmSub;
@@ -143,6 +139,9 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   final ValueNotifier<_PcmDebugInfo> _pcmNotifier = ValueNotifier(
     const _PcmDebugInfo(),
   );
+
+  final ValueNotifier<FsPlaybackMetrics> _metricsNotifier =
+      ValueNotifier<FsPlaybackMetrics>(const FsPlaybackMetrics());
 
   @override
   void initState() {
@@ -169,7 +168,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
       }
       int maxAmp = 0;
       final samples = event.samples;
-      for (int i = 0; i < samples.length; i += 4) {
+      for (int i = 0; i < samples.length; i++) {
         final amp = samples[i].abs();
         if (amp > maxAmp) maxAmp = amp;
       }
@@ -206,6 +205,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
   @override
   void dispose() {
+    _metricsNotifier.dispose();
     _controller.dispose();
     _pcmSub?.cancel();
     _pcmNotifier.dispose();
@@ -270,8 +270,8 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     );
     _log(
       '色彩 亮:${_brightness.toStringAsFixed(1)} '
-          '饱:${_saturation.toStringAsFixed(1)} '
-          '对:${_contrast.toStringAsFixed(1)}',
+      '饱:${_saturation.toStringAsFixed(1)} '
+      '对:${_contrast.toStringAsFixed(1)}',
     );
   }
 
@@ -330,19 +330,13 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _iconBtn(
-                          Icons.pause,
-                              () => _controller.play(),
-                        ),
-                        _iconBtn(
-                          Icons.play_arrow,
-                              () => _controller.pause(),
-                        ),
+                        _iconBtn(Icons.play_arrow, () => _controller.play()),
+                        _iconBtn(Icons.pause, () => _controller.pause()),
                         _iconBtn(
                           Icons.repeat,
-                              () =>
-                              _controller.setLooping(!_controller.value
-                                  .isLooping),
+                          () => _controller.setLooping(
+                            !_controller.value.isLooping,
+                          ),
                         ),
                       ],
                     ),
@@ -408,42 +402,39 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                   ]),
 
                   // ---------- 二、截图 / 逐帧 / 缓冲 ----------
-                  _card(
-                      '二、截图 / 逐帧 / 缓冲(ios textureView模式下截图只支持屏幕)',
-                      [
-                        _btnRow('截图', [
-                          _smallBtn('屏幕', () =>
-                              _snapshot(FsSnapshotType.screen)),
-                          _smallBtn('原始帧', () =>
-                              _snapshot(FsSnapshotType.origin)),
-                          _smallBtn('特效+字幕',
-                                  () =>
-                                  _snapshot(FsSnapshotType
-                                      .effectSubtitleOrigin)),
-                          _smallBtn('带色彩',
-                                  () => _snapshot(FsSnapshotType.effectOrigin)),
-                        ]),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _smallBtn('下一帧', () async {
-                                await _controller.pause();
-                                await _controller.stepToNextFrame();
-                                _log('已步进到下一帧');
-                              }),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: _smallBtn('查缓冲', () async {
-                                final d = await _controller
-                                    .getPlayableDuration();
-                                _log('已缓冲 ${d.inSeconds}s');
-                              }),
-                            ),
-                          ],
+                  _card('二、截图 / 逐帧 / 缓冲(ios textureView模式下截图只支持屏幕)', [
+                    _btnRow('截图', [
+                      _smallBtn('屏幕', () => _snapshot(FsSnapshotType.screen)),
+                      _smallBtn('原始帧', () => _snapshot(FsSnapshotType.origin)),
+                      _smallBtn(
+                        '特效+字幕',
+                        () => _snapshot(FsSnapshotType.effectSubtitleOrigin),
+                      ),
+                      _smallBtn(
+                        '带色彩',
+                        () => _snapshot(FsSnapshotType.effectOrigin),
+                      ),
+                    ]),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _smallBtn('下一帧', () async {
+                            await _controller.pause();
+                            await _controller.stepToNextFrame();
+                            _log('已步进到下一帧');
+                          }),
                         ),
-                      ]),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: _smallBtn('查缓冲', () async {
+                            final d = await _controller.getPlayableDuration();
+                            _log('已缓冲 ${d.inSeconds}s');
+                          }),
+                        ),
+                      ],
+                    ),
+                  ]),
 
                   // ---------- 三、字幕 ----------
                   _card('三、字幕(ios只支持platformView模式)', [
@@ -459,8 +450,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Expanded(
-                            child: _smallBtn('修改字幕样式', _applySubStyle)),
+                        Expanded(child: _smallBtn('修改字幕样式', _applySubStyle)),
                         const SizedBox(width: 6),
                         Expanded(child: _smallBtn('默认样式', _resetSubStyle)),
                       ],
@@ -505,29 +495,31 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                   // ---------- 四、轨道与声道 ----------
                   _card('四、轨道与声道', [
                     _btnRow('声道', [
-                      _smallBtn('立体声',
-                              () =>
-                              _controller.setAudioChannel(FsAudioChannel
-                                  .stereo)),
-                      _smallBtn('左',
-                              () =>
-                              _controller.setAudioChannel(FsAudioChannel.left)),
-                      _smallBtn('右',
-                              () =>
-                              _controller.setAudioChannel(FsAudioChannel
-                                  .right)),
-                      _smallBtn('恢复',
-                              () =>
-                              _controller.setAudioChannel(FsAudioChannel
-                                  .stereo)),
+                      _smallBtn(
+                        '立体声',
+                        () =>
+                            _controller.setAudioChannel(FsAudioChannel.stereo),
+                      ),
+                      _smallBtn(
+                        '左',
+                        () => _controller.setAudioChannel(FsAudioChannel.left),
+                      ),
+                      _smallBtn(
+                        '右',
+                        () => _controller.setAudioChannel(FsAudioChannel.right),
+                      ),
+                      _smallBtn(
+                        '恢复',
+                        () =>
+                            _controller.setAudioChannel(FsAudioChannel.stereo),
+                      ),
                     ]),
                     const SizedBox(height: 6),
                     Row(
                       children: [
                         Expanded(child: _smallBtn('查看轨道', _showTracks)),
                         const SizedBox(width: 6),
-                        Expanded(
-                            child: _smallBtn('查询选中', _querySelectedTrack)),
+                        Expanded(child: _smallBtn('查询选中', _querySelectedTrack)),
                       ],
                     ),
                   ]),
@@ -535,21 +527,26 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                   // ---------- 五、缩放与旋转 ----------
                   _card('五、缩放与旋转(ios只支持platformView模式)', [
                     _btnRow('缩放', [
-                      _smallBtn('适应',
-                              () =>
-                              _controller.setScalingMode(FsScalingMode
-                                  .aspectFit)),
-                      _smallBtn('铺满',
-                              () =>
-                              _controller.setScalingMode(FsScalingMode
-                                  .aspectFill)),
-                      _smallBtn('拉伸',
-                              () =>
-                              _controller.setScalingMode(FsScalingMode.fill)),
-                      _smallBtn('恢复',
-                              () =>
-                              _controller.setScalingMode(FsScalingMode
-                                  .aspectFit)),
+                      _smallBtn(
+                        '适应',
+                        () =>
+                            _controller.setScalingMode(FsScalingMode.aspectFit),
+                      ),
+                      _smallBtn(
+                        '铺满',
+                        () => _controller.setScalingMode(
+                          FsScalingMode.aspectFill,
+                        ),
+                      ),
+                      _smallBtn(
+                        '拉伸',
+                        () => _controller.setScalingMode(FsScalingMode.fill),
+                      ),
+                      _smallBtn(
+                        '恢复',
+                        () =>
+                            _controller.setScalingMode(FsScalingMode.aspectFit),
+                      ),
                     ]),
                     const SizedBox(height: 6),
                     _btnRow('X 轴', [
@@ -609,29 +606,95 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                       ),
                     ),
                   ]),
-
-                  // ---------- 七、日志等级 ----------
-                  _card('七、内核日志', [
-                    _btnRow('等级', [
-                      _smallBtn('DEBUG',
-                              () => _controller.setLogLevel(FsLogLevel.debug)),
-                      _smallBtn('ERROR',
-                              () => _controller.setLogLevel(FsLogLevel.error)),
-                      _smallBtn('SILENT',
-                              () => _controller.setLogLevel(FsLogLevel.silent)),
-                      _smallBtn('恢复',
-                              () => _controller.setLogLevel(FsLogLevel.debug)),
+                  // ---------- 七、背景填充与高斯模糊 ----------
+                  _card('七、背景填充与高斯模糊(ios只支持platformView模式)', [
+                    _btnRow('模糊图', [
+                      _smallBtn('设封面图', _setDemoBackgroundImage),
+                      _smallBtn('清除背景', _clearBackgroundImage),
+                    ]),
+                    _btnRow('模糊度', [
+                      _smallBtn(
+                        '轻度(15)',
+                        () => _setBackgroundBlur(iterations: 2, sigma: 15.0),
+                      ),
+                      _smallBtn(
+                        '默认(30)',
+                        () => _setBackgroundBlur(iterations: 3, sigma: 30.0),
+                      ),
+                      _smallBtn(
+                        '重度(60)',
+                        () => _setBackgroundBlur(iterations: 4, sigma: 60.0),
+                      ),
+                    ]),
+                    _btnRow('黑边纯色', [
+                      _smallBtn(
+                        '深灰',
+                        () => _setBackgroundColor(const Color(0xFF222222)),
+                      ),
+                      _smallBtn(
+                        '暗红',
+                        () => _setBackgroundColor(const Color(0xFF4A151B)),
+                      ),
+                      _smallBtn(
+                        '默认纯黑',
+                        () => _setBackgroundColor(const Color(0xFF000000)),
+                      ),
                     ]),
                   ]),
+                  // ---------- 八、流媒体/点播无损录制(沙盒测试) ----------
+                  _card('八、流媒体/点播无损录制(沙盒测试)', [
+                    _btnRow('录制操作', [
+                      _smallBtn('开始录制', _startRecord),
+                      _smallBtn('停止录制', _stopRecord),
+                      _smallBtn('播放录制文件', _playRecordedFile),
+                    ]),
+                    if (_lastRecordPath != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          '保存路径: $_lastRecordPath',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                  ]),
 
-                  // ---------- 八、实时 PCM 音频数据 ----------
-                  _card('八、实时 PCM 音频数据', [
+                  // ---------- 九、弱网重连与实时指标 ----------
+                  _card('九、弱网重连与实时指标', [
+                    _btnRow('网络控制', [
+                      _smallBtn('断流重连', _httpHookReconnect),
+                      _smallBtn('刷新诊断', _fetchPlaybackMetrics),
+                    ]),
+                    ValueListenableBuilder<FsPlaybackMetrics>(
+                      valueListenable: _metricsNotifier,
+                      builder: (context, metrics, _) {
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            '实时网速: ${metrics.formattedTcpSpeed} | '
+                            'HDR: ${metrics.isHdrContent ? "是" : "否"}\n'
+                            '视频缓冲: ${metrics.videoCachedDurationMs}ms | '
+                            '音频缓冲: ${metrics.audioCachedDurationMs}ms',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ]),
+
+                  // ---------- 十、实时 PCM 音频数据 ----------
+                  _card('十、实时 PCM 音频数据', [
                     Row(
                       children: [
                         Expanded(
                           child: _smallBtn(
                             _isPcmListening ? '关闭 PCM 监听' : '开启 PCM 监听',
-                                () {
+                            () {
                               if (_isPcmListening) {
                                 _stopPcmListen();
                               } else {
@@ -650,14 +713,18 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                           return const Text(
                             '当前未开启（点击上方按钮实时接收音频采样）',
                             style: TextStyle(
-                                fontSize: 11, color: Colors.white38),
+                              fontSize: 11,
+                              color: Colors.white38,
+                            ),
                           );
                         }
                         if (info.isFlushed) {
                           return const Text(
                             '缓冲区已清空 (Flushed)',
                             style: TextStyle(
-                                fontSize: 11, color: Colors.orangeAccent),
+                              fontSize: 11,
+                              color: Colors.orangeAccent,
+                            ),
                           );
                         }
                         return Column(
@@ -665,9 +732,9 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                           children: [
                             Text(
                               '采样率: ${info.sampleRate}Hz · '
-                                  '声道: ${info.channels}ch · '
-                                  '单帧点数: ${info.sampleCount} · '
-                                  '累计帧: ${info.frameCount}',
+                              '声道: ${info.channels}ch · '
+                              '单帧点数: ${info.sampleCount} · '
+                              '累计帧: ${info.frameCount}',
                               style: const TextStyle(
                                 fontSize: 11,
                                 color: Colors.cyanAccent,
@@ -680,7 +747,9 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                                 const Text(
                                   '振幅 ',
                                   style: TextStyle(
-                                      fontSize: 11, color: Colors.white70),
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                  ),
                                 ),
                                 Expanded(
                                   child: ClipRRect(
@@ -690,22 +759,23 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                                       minHeight: 8,
                                       backgroundColor: Colors.white12,
                                       valueColor: AlwaysStoppedAnimation<Color>(
-                                        info.peakLevel > 0.8
+                                        info.peakLevel > 0.75
                                             ? Colors.redAccent
-                                            : Colors.greenAccent,
+                                            : (info.peakLevel > 0.45
+                                                  ? Colors.amberAccent
+                                                  : Colors.greenAccent),
                                       ),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 Text(
-                                  '${(info.peakLevel * 100).toStringAsFixed(
-                                      0)}%',
+                                  '${(info.peakLevel * 100).toStringAsFixed(0)}%',
                                   style: const TextStyle(
                                     fontSize: 11,
                                     color: Colors.white70,
                                     fontFeatures: [
-                                      FontFeature.tabularFigures()
+                                      FontFeature.tabularFigures(),
                                     ],
                                   ),
                                 ),
@@ -733,6 +803,27 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
                         );
                       },
                     ),
+                  ]),
+                  // ---------- 十一、日志等级 ----------
+                  _card('十一、内核日志', [
+                    _btnRow('等级', [
+                      _smallBtn(
+                        'DEBUG',
+                        () => _controller.setLogLevel(FsLogLevel.debug),
+                      ),
+                      _smallBtn(
+                        'ERROR',
+                        () => _controller.setLogLevel(FsLogLevel.error),
+                      ),
+                      _smallBtn(
+                        'SILENT',
+                        () => _controller.setLogLevel(FsLogLevel.silent),
+                      ),
+                      _smallBtn(
+                        '恢复',
+                        () => _controller.setLogLevel(FsLogLevel.debug),
+                      ),
+                    ]),
                   ]),
                 ],
               ),
@@ -793,7 +884,6 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     );
   }
 
-
   Widget _btnRow(String label, List<Widget> buttons) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -820,7 +910,7 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   Widget _buildPlayerArea() {
     return Stack(
       children: [
-        FsPlayer(_controller, width: double.infinity, height: 220),
+        FsPlayer(_controller, width: double.infinity, height: 250),
         Positioned.fill(
           child: ValueListenableBuilder<FsPlayerValue>(
             valueListenable: _controller,
@@ -852,30 +942,28 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   Widget _buildStatusPanel() {
     return ValueListenableBuilder<FsPlayerValue>(
       valueListenable: _controller,
-      builder: (_, val, __) =>
-          Container(
-            width: double.infinity,
-            color: Colors.black26,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _statusLog,
-                  style:
-                  const TextStyle(color: Colors.greenAccent, fontSize: 11),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  '${val.playbackState.name} · '
-                      '${val.size.width.toInt()}x${val.size.height.toInt()} · '
-                      '首帧 ${val.firstFrameRendered ? "✓" : "…"}',
-                  style: const TextStyle(color: Colors.white54, fontSize: 10),
-                ),
-              ],
+      builder: (_, val, __) => Container(
+        width: double.infinity,
+        color: Colors.black26,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _statusLog,
+              style: const TextStyle(color: Colors.greenAccent, fontSize: 11),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-          ),
+            Text(
+              '${val.playbackState.name} · '
+              '${val.size.width.toInt()}x${val.size.height.toInt()} · '
+              '首帧 ${val.firstFrameRendered ? "✓" : "…"}',
+              style: const TextStyle(color: Colors.white54, fontSize: 10),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -917,8 +1005,10 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
   }
 
   // ==================== 业务 ====================
-  void _seek(int sec) =>
-      _controller.seekTo(_controller.value.position + Duration(seconds: sec));
+  void _seek(int sec) => _controller.seekTo(
+    _controller.value.position + Duration(seconds: sec),
+    accurate: true,
+  );
 
   Future<void> _loadLocalAss() async {
     final file = File('${Directory.systemTemp.path}/fsplayer_test.ass');
@@ -979,72 +1069,182 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
 
     await showDialog(
       context: context,
-      builder: (ctx) =>
-          StatefulBuilder(
-            builder: (ctx, setDlgState) {
-              return AlertDialog(
-                content: SizedBox(
-                  width: double.maxFinite,
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: tracks.length,
-                    itemBuilder: (_, i) {
-                      final t = tracks[i];
-                      final detail = [
-                        t.trackType.name,
-                        if (t.codec != null && t.codec!.isNotEmpty) t.codec!,
-                        if (t.language != null && t.language!.isNotEmpty)
-                          '语言:${t.language}',
-                        if (t.width != null && t.height != null)
-                          '${t.width}x${t.height}',
-                        if (t.frameRate != null)
-                          '${t.frameRate!.toStringAsFixed(1)}fps',
-                        if (t.sampleRate != null) '${t.sampleRate}Hz',
-                        if (t.channelCount != null) '${t.channelCount}ch',
-                        if (t.bitrate != null)
-                          '${(t.bitrate! / 1000).round()}kbps',
-                      ].join(' · ');
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          return AlertDialog(
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: tracks.length,
+                itemBuilder: (_, i) {
+                  final t = tracks[i];
+                  final detail = [
+                    t.trackType.name,
+                    if (t.codec != null && t.codec!.isNotEmpty) t.codec!,
+                    if (t.language != null && t.language!.isNotEmpty)
+                      '语言:${t.language}',
+                    if (t.width != null && t.height != null)
+                      '${t.width}x${t.height}',
+                    if (t.frameRate != null)
+                      '${t.frameRate!.toStringAsFixed(1)}fps',
+                    if (t.sampleRate != null) '${t.sampleRate}Hz',
+                    if (t.channelCount != null) '${t.channelCount}ch',
+                    if (t.bitrate != null) '${(t.bitrate! / 1000).round()}kbps',
+                  ].join(' · ');
 
-                      final isSelected = selectedMap[t.trackType] == t.index;
+                  final isSelected = selectedMap[t.trackType] == t.index;
 
-                      return InkWell(
-                        onTap: () {
-                          setDlgState(() {
-                            selectedMap[t.trackType] = t.index;
-                          });
-                          _controller.selectTrack(t.index);
-                        },
-                        child: ListTile(
-                          dense: true,
-                          leading: Icon(
-                            isSelected
-                                ? Icons.radio_button_checked
-                                : Icons.radio_button_unchecked,
-                            size: 20,
-                            color: isSelected
-                                ? Theme
-                                .of(ctx)
-                                .colorScheme
-                                .primary
-                                : null,
-                          ),
-                          title: Text('#${t.index} ${t.codec ?? ""}'),
-                          subtitle: detail.isEmpty ? null : Text(detail),
-                        ),
-                      );
+                  return InkWell(
+                    onTap: () {
+                      setDlgState(() {
+                        selectedMap[t.trackType] = t.index;
+                      });
+                      _controller.selectTrack(t.index);
                     },
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('完成'),
-                  ),
-                ],
-              );
-            },
-          ),
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(
+                        isSelected
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_unchecked,
+                        size: 20,
+                        color: isSelected
+                            ? Theme.of(ctx).colorScheme.primary
+                            : null,
+                      ),
+                      title: Text('#${t.index} ${t.codec ?? ""}'),
+                      subtitle: detail.isEmpty ? null : Text(detail),
+                    ),
+                  );
+                },
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('完成'),
+              ),
+            ],
+          );
+        },
+      ),
     );
+  }
+
+  Future<void> _startRecord() async {
+    if (_controller.isRecording) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('当前正在录制中，请勿重复开始'),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    final path =
+        '${Directory.systemTemp.path}/fs_record_${DateTime.now().millisecondsSinceEpoch}.mp4';
+    final ret = await _controller.startFastRecord(path);
+    if (ret == 0) {
+      _lastRecordPath = path;
+      _log('开始无损录制 -> $path');
+    } else {
+      _log('启动录制失败 (ret=$ret)');
+    }
+  }
+
+  Future<void> _stopRecord() async {
+    if (!_controller.isRecording) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('当前未在录制中，无需停止'),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    final ret = await _controller.stopFastRecord();
+    final file = _lastRecordPath != null ? File(_lastRecordPath!) : null;
+    final sizeKb = (file != null && file.existsSync())
+        ? (file.lengthSync() / 1024).toStringAsFixed(1)
+        : '0';
+    _log('停止录制 (ret=$ret)，文件大小: ${sizeKb}KB');
+  }
+
+  Future<void> _playRecordedFile() async {
+    final path = _lastRecordPath;
+    if (path == null || !File(path).existsSync()) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('暂无可播放的录制文件，请先录制并停止'),
+            duration: const Duration(seconds: 2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    _log('准备播放录制文件: $path');
+    final oldController = _controller;
+    final newController = FsPlayerController.file(
+      File(path),
+      autoPlay: true,
+      viewType: oldController.viewType,
+    );
+    setState(() {
+      _controller = newController;
+    });
+    await oldController.dispose();
+    await newController.initialize();
+  }
+
+  Future<void> _setDemoBackgroundImage() async {
+    // 用截图的方式现实
+    final snapBytes = await _controller.snapshot(type: FsSnapshotType.origin);
+    if (snapBytes != null && snapBytes.isNotEmpty) {
+      await _controller.setBackgroundImage(snapBytes);
+      _log('已用当前视频截图设置高斯模糊背景');
+      return;
+    }
+    // 本地
+    // final data = await rootBundle.load('assets/cover.jpg');
+    // await _controller.setBackgroundImage(data.buffer.asUint8List());
+  }
+
+  Future<void> _clearBackgroundImage() async {
+    await _controller.setBackgroundImage(null);
+    _log('已清除高斯模糊背景图');
+  }
+
+  Future<void> _setBackgroundBlur({
+    required int iterations,
+    required double sigma,
+  }) async {
+    await _controller.setBackgroundBlur(iterations: iterations, sigma: sigma);
+    _log('已设置模糊参数: iterations=$iterations, sigma=$sigma');
+  }
+
+  Future<void> _setBackgroundColor(Color color) async {
+    await _controller.setBackgroundColor(color);
+    _log('已设置黑边背景色: 0x${color.toARGB32().toRadixString(16).toUpperCase()}');
+  }
+
+  Future<void> _httpHookReconnect() async {
+    await _controller.httpHookReconnect();
+    _log('已触发底层网络重连 (httpHookReconnect)');
+  }
+
+  Future<void> _fetchPlaybackMetrics() async {
+    final metrics = await _controller.getPlaybackMetrics();
+    _metricsNotifier.value = metrics;
+    _log('诊断快照: $metrics');
   }
 
   Future<void> _querySelectedTrack() async {
@@ -1064,17 +1264,16 @@ class _FsPlayerFullDemoPageState extends State<FsPlayerFullDemoPage> {
     }
     showDialog(
       context: context,
-      builder: (ctx) =>
-          AlertDialog(
-            title: Text('截屏 (${type.name})'),
-            content: Image.memory(bytes),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('关闭'),
-              ),
-            ],
+      builder: (ctx) => AlertDialog(
+        title: Text('截屏 (${type.name})'),
+        content: Image.memory(bytes),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('关闭'),
           ),
+        ],
+      ),
     );
   }
 

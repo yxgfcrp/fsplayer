@@ -476,6 +476,56 @@ struct PlatformFsAudioPcmEvent: Hashable, CustomStringConvertible {
 }
 
 /// Generated class from Pigeon that represents data sent in messages.
+struct PlatformFsPlaybackMetrics: Hashable, CustomStringConvertible {
+  var tcpSpeedBytesPerSec: Int64
+  var videoCachedDurationMs: Int64
+  var audioCachedDurationMs: Int64
+  var isHdrContent: Bool
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> PlatformFsPlaybackMetrics? {
+    let tcpSpeedBytesPerSec = pigeonVar_list[0] as! Int64
+    let videoCachedDurationMs = pigeonVar_list[1] as! Int64
+    let audioCachedDurationMs = pigeonVar_list[2] as! Int64
+    let isHdrContent = pigeonVar_list[3] as! Bool
+
+    return PlatformFsPlaybackMetrics(
+      tcpSpeedBytesPerSec: tcpSpeedBytesPerSec,
+      videoCachedDurationMs: videoCachedDurationMs,
+      audioCachedDurationMs: audioCachedDurationMs,
+      isHdrContent: isHdrContent
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      tcpSpeedBytesPerSec,
+      videoCachedDurationMs,
+      audioCachedDurationMs,
+      isHdrContent,
+    ]
+  }
+  static func == (lhs: PlatformFsPlaybackMetrics, rhs: PlatformFsPlaybackMetrics) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return FsPlayerApiPigeonInternal.deepEquals(lhs.tcpSpeedBytesPerSec, rhs.tcpSpeedBytesPerSec) && FsPlayerApiPigeonInternal.deepEquals(lhs.videoCachedDurationMs, rhs.videoCachedDurationMs) && FsPlayerApiPigeonInternal.deepEquals(lhs.audioCachedDurationMs, rhs.audioCachedDurationMs) && FsPlayerApiPigeonInternal.deepEquals(lhs.isHdrContent, rhs.isHdrContent)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("PlatformFsPlaybackMetrics")
+    FsPlayerApiPigeonInternal.deepHash(value: tcpSpeedBytesPerSec, hasher: &hasher)
+    FsPlayerApiPigeonInternal.deepHash(value: videoCachedDurationMs, hasher: &hasher)
+    FsPlayerApiPigeonInternal.deepHash(value: audioCachedDurationMs, hasher: &hasher)
+    FsPlayerApiPigeonInternal.deepHash(value: isHdrContent, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "PlatformFsPlaybackMetrics(tcpSpeedBytesPerSec: \(String(describing: tcpSpeedBytesPerSec)), videoCachedDurationMs: \(String(describing: videoCachedDurationMs)), audioCachedDurationMs: \(String(describing: audioCachedDurationMs)), isHdrContent: \(String(describing: isHdrContent)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
 struct PlatformFsCreateRequest: Hashable, CustomStringConvertible {
   var uri: String
   var autoPlay: Bool
@@ -810,12 +860,14 @@ private class FsPlayerApiPigeonCodecReader: FlutterStandardReader {
     case 141:
       return PlatformFsAudioPcmEvent.fromList(self.readValue() as! [Any?])
     case 142:
-      return PlatformFsCreateRequest.fromList(self.readValue() as! [Any?])
+      return PlatformFsPlaybackMetrics.fromList(self.readValue() as! [Any?])
     case 143:
-      return PlatformFsSubtitleConfig.fromList(self.readValue() as! [Any?])
+      return PlatformFsCreateRequest.fromList(self.readValue() as! [Any?])
     case 144:
-      return PlatformFsRotateDegrees.fromList(self.readValue() as! [Any?])
+      return PlatformFsSubtitleConfig.fromList(self.readValue() as! [Any?])
     case 145:
+      return PlatformFsRotateDegrees.fromList(self.readValue() as! [Any?])
+    case 146:
       return PlatformFsTrackInfo.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -864,17 +916,20 @@ private class FsPlayerApiPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? PlatformFsAudioPcmEvent {
       super.writeByte(141)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformFsCreateRequest {
+    } else if let value = value as? PlatformFsPlaybackMetrics {
       super.writeByte(142)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformFsSubtitleConfig {
+    } else if let value = value as? PlatformFsCreateRequest {
       super.writeByte(143)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformFsRotateDegrees {
+    } else if let value = value as? PlatformFsSubtitleConfig {
       super.writeByte(144)
       super.writeValue(value.toList())
-    } else if let value = value as? PlatformFsTrackInfo {
+    } else if let value = value as? PlatformFsRotateDegrees {
       super.writeByte(145)
+      super.writeValue(value.toList())
+    } else if let value = value as? PlatformFsTrackInfo {
+      super.writeByte(146)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -906,7 +961,7 @@ protocol FsPlayerApi {
   func play(playerId: Int64) throws
   func pause(playerId: Int64) throws
   func stop(playerId: Int64) throws
-  func seekTo(playerId: Int64, positionMs: Int64) throws
+  func seekTo(playerId: Int64, positionMs: Int64, accurate: Bool) throws
   func setVolume(playerId: Int64, left: Double, right: Double) throws
   func setLooping(playerId: Int64, looping: Bool) throws
   func setPlaybackSpeed(playerId: Int64, speed: Double) throws
@@ -938,6 +993,13 @@ protocol FsPlayerApi {
   func setSurfaceSize(playerId: Int64, width: Int64, height: Int64) throws
   func setLogLevel(playerId: Int64, level: PlatformFsLogLevel) throws
   func setAudioPcmEnabled(playerId: Int64, enabled: Bool) throws
+  func setBackgroundImage(playerId: Int64, imageBytes: FlutterStandardTypedData?) throws
+  func setBackgroundBlur(playerId: Int64, iterations: Int64, sigma: Double) throws
+  func setBackgroundColor(playerId: Int64, color: Int64) throws
+  func httpHookReconnect(playerId: Int64) throws
+  func startFastRecord(playerId: Int64, path: String) throws -> Int64
+  func stopFastRecord(playerId: Int64) throws -> Int64
+  func getPlaybackMetrics(playerId: Int64) throws -> PlatformFsPlaybackMetrics
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -1027,8 +1089,9 @@ class FsPlayerApiSetup {
         let args = message as! [Any?]
         let playerIdArg = args[0] as! Int64
         let positionMsArg = args[1] as! Int64
+        let accurateArg = args[2] as! Bool
         do {
-          try api.seekTo(playerId: playerIdArg, positionMs: positionMsArg)
+          try api.seekTo(playerId: playerIdArg, positionMs: positionMsArg, accurate: accurateArg)
           reply(wrapResult(nil))
         } catch {
           reply(wrapError(error))
@@ -1530,6 +1593,116 @@ class FsPlayerApiSetup {
       }
     } else {
       setAudioPcmEnabledChannel.setMessageHandler(nil)
+    }
+    let setBackgroundImageChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundImage\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setBackgroundImageChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        let imageBytesArg: FlutterStandardTypedData? = nilOrValue(args[1])
+        do {
+          try api.setBackgroundImage(playerId: playerIdArg, imageBytes: imageBytesArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setBackgroundImageChannel.setMessageHandler(nil)
+    }
+    let setBackgroundBlurChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundBlur\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setBackgroundBlurChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        let iterationsArg = args[1] as! Int64
+        let sigmaArg = args[2] as! Double
+        do {
+          try api.setBackgroundBlur(playerId: playerIdArg, iterations: iterationsArg, sigma: sigmaArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setBackgroundBlurChannel.setMessageHandler(nil)
+    }
+    let setBackgroundColorChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.setBackgroundColor\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setBackgroundColorChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        let colorArg = args[1] as! Int64
+        do {
+          try api.setBackgroundColor(playerId: playerIdArg, color: colorArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setBackgroundColorChannel.setMessageHandler(nil)
+    }
+    let httpHookReconnectChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.httpHookReconnect\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      httpHookReconnectChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        do {
+          try api.httpHookReconnect(playerId: playerIdArg)
+          reply(wrapResult(nil))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      httpHookReconnectChannel.setMessageHandler(nil)
+    }
+    let startFastRecordChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.startFastRecord\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      startFastRecordChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        let pathArg = args[1] as! String
+        do {
+          let result = try api.startFastRecord(playerId: playerIdArg, path: pathArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      startFastRecordChannel.setMessageHandler(nil)
+    }
+    let stopFastRecordChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.stopFastRecord\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      stopFastRecordChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        do {
+          let result = try api.stopFastRecord(playerId: playerIdArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      stopFastRecordChannel.setMessageHandler(nil)
+    }
+    let getPlaybackMetricsChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.fsplayer_platform_interface.FsPlayerApi.getPlaybackMetrics\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      getPlaybackMetricsChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let playerIdArg = args[0] as! Int64
+        do {
+          let result = try api.getPlaybackMetrics(playerId: playerIdArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      getPlaybackMetricsChannel.setMessageHandler(nil)
     }
   }
 }

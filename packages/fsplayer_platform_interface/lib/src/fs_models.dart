@@ -60,19 +60,15 @@ class FsRotateDegrees {
 class FsOption {
   const FsOption(this.category, this.key, this.value);
 
-  /// 创建解封装格式（Format）分类配置项
   const FsOption.format(String key, Object value)
       : this(FsOptionCategory.format, key, value);
 
-  /// 创建解码器（Codec）分类配置项
   const FsOption.codec(String key, Object value)
       : this(FsOptionCategory.codec, key, value);
 
-  /// 创建图像转换（Sws）分类配置项
   const FsOption.sws(String key, Object value)
       : this(FsOptionCategory.sws, key, value);
 
-  /// 创建播放器核心（Player）分类配置项
   const FsOption.player(String key, Object value)
       : this(FsOptionCategory.player, key, value);
 
@@ -260,6 +256,43 @@ class FsVideoEvent {
 
   /// 错误附加码（[FsVideoEventType.error] 时有效）
   final int? extra;
+}
+
+
+@immutable
+class FsPlaybackMetrics {
+  const FsPlaybackMetrics({
+    this.tcpSpeedBytesPerSec = 0,
+    this.videoCachedDurationMs = 0,
+    this.audioCachedDurationMs = 0,
+    this.isHdrContent = false,
+  });
+
+  /// 当前实时网络下载速度（字节/秒）
+  final int tcpSpeedBytesPerSec;
+
+  /// 视频缓冲区已缓存时长（毫秒）
+  final int videoCachedDurationMs;
+
+  /// 音频缓冲区已缓存时长（毫秒）
+  final int audioCachedDurationMs;
+
+  /// 当前视频流是否为 HDR（BT.2020）内容
+  final bool isHdrContent;
+
+  /// 格式化为人类可读的实时网速字符串（如 "520 KB/s" 或 "1.5 MB/s"）
+  String get formattedTcpSpeed {
+    if (tcpSpeedBytesPerSec <= 0) return '0 KB/s';
+    if (tcpSpeedBytesPerSec < 1024 * 1024) {
+      return '${(tcpSpeedBytesPerSec / 1024).toStringAsFixed(0)} KB/s';
+    }
+    return '${(tcpSpeedBytesPerSec / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+  }
+
+  @override
+  String toString() =>
+      'FsPlaybackMetrics(speed: $formattedTcpSpeed, vCache: ${videoCachedDurationMs}ms, '
+          'aCache: ${audioCachedDurationMs}ms, hdr: $isHdrContent)';
 }
 
 @immutable

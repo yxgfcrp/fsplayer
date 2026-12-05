@@ -1,9 +1,7 @@
 import 'dart:async';
 import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:fsplayer/fsplayer.dart';
 
 /// `fsplayer` 视频播放器核心控制器
@@ -16,35 +14,35 @@ import 'package:fsplayer/fsplayer.dart';
 /// * **[FsVideoViewType.platformView]**：原生视图渲染（Android 为 SurfaceView，iOS 为 UIKitView）。
 ///   **在 iOS 平台上使用字幕、色彩滤镜、画面旋转或特效截图时，必须指定此模式。**
 class FsPlayerController extends ValueNotifier<FsPlayerValue> {
-  FsPlayerController.network(Uri url, {
+  FsPlayerController.network(
+    Uri url, {
     this.autoPlay = true,
     this.options = const [],
     this.httpHeaders = const <String, String>{},
     this.viewType = FsVideoViewType.textureView,
-  })
-      : dataSource = url.toString(),
+  })  : dataSource = url.toString(),
         dataSourceType = FsDataSourceType.network,
         super(const FsPlayerValue.uninitialized());
 
-  FsPlayerController.file(File file, {
+  FsPlayerController.file(
+    File file, {
     this.autoPlay = true,
     this.options = const [],
     this.viewType = FsVideoViewType.textureView,
     this.httpHeaders = const <String, String>{},
-  })
-      : dataSource = Uri.file(file.absolute.path).toString(),
+  })  : dataSource = Uri.file(file.absolute.path).toString(),
         dataSourceType = FsDataSourceType.file,
         super(const FsPlayerValue.uninitialized());
 
-  FsPlayerController.contentUri(Uri contentUri, {
+  FsPlayerController.contentUri(
+    Uri contentUri, {
     this.autoPlay = true,
     this.options = const [],
     this.viewType = FsVideoViewType.textureView,
-  })
-      : assert(
-  defaultTargetPlatform == TargetPlatform.android,
-  'FsPlayerController.contentUri 仅支持 Android 平台。',
-  ),
+  })  : assert(
+          defaultTargetPlatform == TargetPlatform.android,
+          'FsPlayerController.contentUri 仅支持 Android 平台。',
+        ),
         dataSource = contentUri.toString(),
         dataSourceType = FsDataSourceType.contentUri,
         httpHeaders = const <String, String>{},
@@ -65,6 +63,13 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
   int get playerId => _playerId;
 
   Timer? _timer;
+
+  bool _isSeeking = false;
+
+  bool _isRecording = false;
+
+  bool get isRecording => _isRecording;
+
   bool _isDisposed = false;
   Completer<void>? _creatingCompleter;
   Completer<void>? _initializingCompleter;
@@ -98,9 +103,8 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     );
 
     try {
-      _playerId =
-          (await FsPlayerPlatform.instance.create(creationOptions)) ??
-              kUninitializedPlayerId;
+      _playerId = (await FsPlayerPlatform.instance.create(creationOptions)) ??
+          kUninitializedPlayerId;
     } catch (e, st) {
       _creatingCompleter!.completeError(e, st);
       _initializingCompleter!.completeError(e, st);
@@ -175,6 +179,7 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
           value = value.copyWith(firstFrameRendered: true);
 
         case FsVideoEventType.seekComplete:
+          _isSeeking = false;
           value = value.copyWith(seekCompleted: true);
 
         case FsVideoEventType.afterSeekFirstFrame:
@@ -184,6 +189,7 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
           value = value.copyWith(subtitleText: event.text);
 
         case FsVideoEventType.error:
+          _isSeeking = false;
           _timer?.cancel();
           _timer = null;
           value = value.copyWith(
@@ -232,14 +238,14 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
         timer.cancel();
         return;
       }
+      if (_isSeeking) return; // 正在 Seek 过程中，忽略旧进度覆盖，防止进度条回弹
       try {
         final pos = await FsPlayerPlatform.instance.getPosition(_playerId);
-        if (_isDisposed || !value.isPlaying) return;
+        if (_isDisposed || !value.isPlaying || _isSeeking) return;
         _updatePosition(pos);
       } catch (_) {}
     });
   }
-
 
   @override
   Future<void> dispose() async {
@@ -280,7 +286,8 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
   /// 开始或恢复播放
   Future<void> play() async {
     if (_isDisposedOrNotInitialized) return;
-    if (value.duration > Duration.zero && value.position >= value.duration) {
+    if (value.isCompleted ||
+        (value.duration > Duration.zero && value.position >= value.duration)) {
       await seekTo(Duration.zero);
     }
     if (value.isPlaying) return;
@@ -318,17 +325,27 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     await FsPlayerPlatform.instance.stop(_playerId);
   }
 
-  /// 跳转到指定播放位置 [position]
-  Future<void> seekTo(Duration position) async {
+  ///跳转到指定播放位置 [accurate] 是否开启精准 Seek（默认 `false` 极速定位关键帧；`true` 逐帧解码精确到毫秒）。
+  Future<void> seekTo(Duration position, {bool accurate = false}) async {
     if (_isDisposedOrNotInitialized) return;
     if (value.duration > Duration.zero && position > value.duration) {
       position = value.duration;
     } else if (position < Duration.zero) {
       position = Duration.zero;
     }
+    _isSeeking = true;
     value = value.copyWith(seekCompleted: false, afterSeekFirstFrame: false);
-    await FsPlayerPlatform.instance.seekTo(_playerId, position);
     _updatePosition(position);
+    try {
+      await FsPlayerPlatform.instance.seekTo(
+        _playerId,
+        position,
+        accurate: accurate,
+      );
+    } catch (_) {
+      _isSeeking = false;
+      rethrow;
+    }
   }
 
   /// 设置播放器音量（范围 `0.0` ~ `1.0`）
@@ -371,7 +388,6 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     if (_isDisposedOrNotInitialized) return Duration.zero;
     return FsPlayerPlatform.instance.getPlayableDuration(_playerId);
   }
-
 
 // ========== 外挂字幕与延迟 ==========
 
@@ -421,7 +437,6 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     return FsPlayerPlatform.instance.getAudioChannel(_playerId);
   }
 
-
   /// 设置音频额外时间延迟（单位：秒，正数延后，负数提前）
   Future<void> setAudioExtraDelay(double delay) async {
     value = value.copyWith(audioExtraDelay: delay);
@@ -434,8 +449,6 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     if (_isDisposedOrNotInitialized) return 0.0;
     return FsPlayerPlatform.instance.getAudioExtraDelay(_playerId);
   }
-
-
 
 // ========== 画面与特效控制 ==========
 
@@ -540,6 +553,28 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     await FsPlayerPlatform.instance.setLogLevel(_playerId, level);
   }
 
+  /// 开始无损录制当前播放的音视频流到本地 [path]（推荐 `.mp4` 或 `.mkv` 后缀）
+  ///
+  /// - 支持直播流（RTMP / HLS / HTTP-FLV）及点播流片段截取；
+  /// - [path] 必须传入 App 可写的私有沙盒路径；
+  /// - 返回 `0` 表示启动成功，负数表示失败。
+  Future<int> startFastRecord(String path) async {
+    if (_isDisposedOrNotInitialized || _isRecording) return -1;
+    final ret =
+        await FsPlayerPlatform.instance.startFastRecord(_playerId, path);
+    if (ret == 0) _isRecording = true;
+    return ret;
+  }
+
+  /// 停止录制并完成文件封装（必须在销毁播放器前调用，否则生成的视频可能无法播放）
+  ///
+  /// 返回 `0` 表示停止成功。
+  Future<int> stopFastRecord() async {
+    if (_isDisposedOrNotInitialized || !_isRecording) return -1;
+    final ret = await FsPlayerPlatform.instance.stopFastRecord(_playerId);
+    _isRecording = false;
+    return ret;
+  }
 
   /// - 实时 PCM 音频采样数据流
   /// - 首个订阅者 .listen() 时自动开启底层 PCM 采样；
@@ -552,10 +587,9 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
       onListen: () {
         if (_isDisposedOrNotInitialized) return;
         FsPlayerPlatform.instance.setAudioPcmEnabled(_playerId, true);
-        _audioPcmSub = FsPlayerPlatform.instance
-            .audioPcmEventsFor(_playerId)
-            .listen(
-              (event) {
+        _audioPcmSub =
+            FsPlayerPlatform.instance.audioPcmEventsFor(_playerId).listen(
+          (event) {
             if (!(_audioPcmController?.isClosed ?? true)) {
               _audioPcmController?.add(event);
             }
@@ -578,7 +612,49 @@ class FsPlayerController extends ValueNotifier<FsPlayerValue> {
     return _audioPcmController!.stream;
   }
 
+  /// 断流或弱网切换（如 Wi-Fi 切 5G）时主动触发底层网络重连
+  Future<void> httpHookReconnect() async {
+    if (_isDisposedOrNotInitialized) return;
+    await FsPlayerPlatform.instance.httpHookReconnect(_playerId);
+  }
 
+  /// 获取当前实时网络速度、音视频缓冲时长及 HDR 内容标识快照
+  Future<FsPlaybackMetrics> getPlaybackMetrics() async {
+    if (_isDisposedOrNotInitialized) return const FsPlaybackMetrics();
+    return FsPlayerPlatform.instance.getPlaybackMetrics(_playerId);
+  }
+
+  /// 设置高斯模糊背景图（用于填充 AspectFit 模式下的黑边留白，传 `null` 清除）
+  ///
+  /// 通常传入视频封面图或音频专辑封面的字节数据（PNG / JPEG / WebP）。
+  Future<void> setBackgroundImage(Uint8List? imageBytes) async {
+    if (_isDisposedOrNotInitialized) return;
+    await FsPlayerPlatform.instance.setBackgroundImage(_playerId, imageBytes);
+  }
+
+  /// 设置背景高斯模糊参数
+  ///
+  /// - [iterations]：高斯模糊迭代次数（默认 `3`，至少为 `1`，值越大越平滑）；
+  /// - [sigma]：单次高斯模糊半径（默认 `30.0`，必须大于 `0`，值越大越模糊）。
+  Future<void> setBackgroundBlur({
+    int iterations = 3,
+    double sigma = 30.0,
+  }) async {
+    if (_isDisposedOrNotInitialized) return;
+    await FsPlayerPlatform.instance.setBackgroundBlur(
+      _playerId,
+      iterations: iterations < 1 ? 1 : iterations,
+      sigma: sigma <= 0 ? 30.0 : sigma,
+    );
+  }
+
+  /// 设置无视频区域（黑边）的纯色背景（默认纯黑）
+  ///
+  /// 注意：若同时设置了 [setBackgroundImage] 高斯模糊背景图，黑边将由背景图填满，此颜色不会显示。
+  Future<void> setBackgroundColor(Color color) async {
+    if (_isDisposedOrNotInitialized) return;
+    await FsPlayerPlatform.instance.setBackgroundColor(_playerId, color);
+  }
 
   bool get _isDisposedOrNotInitialized => _isDisposed || !value.isInitialized;
 }

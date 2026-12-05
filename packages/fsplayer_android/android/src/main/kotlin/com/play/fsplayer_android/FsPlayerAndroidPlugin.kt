@@ -1,19 +1,19 @@
 package com.play.fsplayer_android
 
+
 import android.content.Context
-import com.play.fsplayer_android.croe.FsVideoPlayer
-import com.play.fsplayer_android.croe.QueuingPigeonEventSink
-
-
+import com.play.fsplayer_android.core.FsVideoPlayer
+import com.play.fsplayer_android.core.QueuingPigeonEventSink
+import android.graphics.BitmapFactory
 import com.play.fsplayer_android.platformview.FsPlayerViewFactory
 import com.play.fsplayer_android.platformview.FsVideoPlatformViewPlayer
 import com.play.fsplayer_android.texture.FsVideoTexturePlayer
-
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.view.TextureRegistry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 
 class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
 
@@ -21,10 +21,10 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
     private lateinit var textureRegistry: TextureRegistry
 
     private val players = ConcurrentHashMap<Long, FsVideoPlayer>()
-    private val queuingSink = QueuingPigeonEventSink<PlatformFsVideoEvent>()
-    private val pcmQueuingSink = QueuingPigeonEventSink<PlatformFsAudioPcmEvent>()
+    private val queuingSink = QueuingPigeonEventSink<PlatformFsVideoEvent>(maxQueueSize = 50)
+    private val pcmQueuingSink = QueuingPigeonEventSink<PlatformFsAudioPcmEvent>(maxQueueSize = 2)
 
-    private var nextPlatformViewId = 100_000L
+    private val nextPlatformViewId = AtomicLong(100_000L)
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -58,7 +58,6 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
 
                 override fun onCancel(p0: Any?) {
                     pcmQueuingSink.setDelegate(null)
-                    players.values.forEach { it.setAudioPcmEnabled(false) }
                     pcmQueuingSink.clearIf { true }
                 }
             }
@@ -77,12 +76,11 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         return try {
             val vp = when (request.viewType) {
                 PlatformFsVideoViewType.PLATFORM_VIEW -> {
-                    val id = nextPlatformViewId++
+                    val id = nextPlatformViewId.getAndIncrement()
                     FsVideoPlatformViewPlayer(context, id, queuingSink, pcmQueuingSink, request)
                 }
 
                 PlatformFsVideoViewType.TEXTURE_VIEW -> {
-
                     val producer = textureRegistry.createSurfaceProducer()
                     FsVideoTexturePlayer(context, producer, queuingSink, pcmQueuingSink, request)
                 }
@@ -94,6 +92,13 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
             null
         }
     }
+
+    override fun startFastRecord(playerId: Long, path: String): Long =
+        players[playerId]?.player?.startFastRecord(path)?.toLong() ?: -1L
+
+    override fun stopFastRecord(playerId: Long): Long =
+        players[playerId]?.player?.stopFastRecord()?.toLong() ?: -1L
+
 
     override fun dispose(playerId: Long) {
         players.remove(playerId)?.dispose()
@@ -113,8 +118,11 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
         players[playerId]?.player?.stop()
     }
 
-    override fun seekTo(playerId: Long, positionMs: Long) {
-        players[playerId]?.player?.seekTo(positionMs)
+    override fun seekTo(playerId: Long, positionMs: Long, accurate: Boolean) {
+        players[playerId]?.player?.let { p ->
+            p.enableAccurateSeek(accurate)
+            p.seekTo(positionMs)
+        }
     }
 
     override fun setVolume(playerId: Long, left: Double, right: Double) {
@@ -212,6 +220,49 @@ class FsPlayerAndroidPlugin : FlutterPlugin, FsPlayerApi {
             saturation.toFloat(),
             contrast.toFloat()
         )
+    }
+
+    override fun httpHookReconnect(playerId: Long) {
+        players[playerId]?.player?.httphookReconnect()
+    }
+
+    override fun getPlaybackMetrics(playerId: Long): PlatformFsPlaybackMetrics {
+        val p = players[playerId]?.player
+            ?: return PlatformFsPlaybackMetrics(
+                tcpSpeedBytesPerSec = 0L,
+                videoCachedDurationMs = 0L,
+                audioCachedDurationMs = 0L,
+                isHdrContent = false
+            )
+
+        return PlatformFsPlaybackMetrics(
+            tcpSpeedBytesPerSec = p.tcpSpeed,
+            videoCachedDurationMs = p.videoCachedDuration,
+            audioCachedDurationMs = p.audioCachedDuration,
+            isHdrContent = p.isHDRContent
+        )
+    }
+
+    override fun setBackgroundImage(playerId: Long, imageBytes: ByteArray?) {
+        val vp = players[playerId] ?: return
+        if (imageBytes == null || imageBytes.isEmpty()) {
+            vp.player.setBackgroundImage(null)
+            return
+        }
+        val bitmap = BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+        vp.player.setBackgroundImage(bitmap)
+    }
+
+
+    override fun setBackgroundBlur(playerId: Long, iterations: Long, sigma: Double) {
+        players[playerId]?.player?.let { p ->
+            p.setBackgroundBlurIterations(iterations.toInt())
+            p.setBackgroundBlurSigma(sigma.toFloat())
+        }
+    }
+
+    override fun setBackgroundColor(playerId: Long, color: Long) {
+        players[playerId]?.player?.backgroundColor = color.toInt()
     }
 
     override fun setSubtitleExtraDelay(playerId: Long, delay: Double) {

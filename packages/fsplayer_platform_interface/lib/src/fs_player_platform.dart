@@ -68,7 +68,12 @@ abstract class FsPlayerPlatform extends PlatformInterface {
   }
 
   /// 跳转到指定播放位置 [position]
-  Future<void> seekTo(int playerId, Duration position) {
+  /// [accurate] 是否开启精准 Seek（默认 false，快速定位关键帧；true 为精确到毫秒）
+  Future<void> seekTo(
+    int playerId,
+    Duration position, {
+    bool accurate = false,
+  }) {
     throw UnimplementedError('seekTo() has not been implemented.');
   }
 
@@ -182,6 +187,45 @@ abstract class FsPlayerPlatform extends PlatformInterface {
   /// 获取当前视频画面填充缩放模式
   Future<FsScalingMode> getScalingMode(int playerId) {
     throw UnimplementedError('getScalingMode() has not been implemented.');
+  }
+
+  /// 设置高斯模糊背景图（传 null 清除）
+  Future<void> setBackgroundImage(int playerId, Uint8List? imageBytes) {
+    throw UnimplementedError('setBackgroundImage() has not been implemented.');
+  }
+
+  /// 设置背景高斯模糊参数（[iterations] 迭代次数默认 3，[sigma] 模糊半径默认 30.0）
+  Future<void> setBackgroundBlur(
+    int playerId, {
+    int iterations = 3,
+    double sigma = 30.0,
+  }) {
+    throw UnimplementedError('setBackgroundBlur() has not been implemented.');
+  }
+
+  /// 设置无视频区域（黑边）纯色背景
+  Future<void> setBackgroundColor(int playerId, Color color) {
+    throw UnimplementedError('setBackgroundColor() has not been implemented.');
+  }
+
+  /// 立即触发底层网络重连
+  Future<void> httpHookReconnect(int playerId) {
+    throw UnimplementedError('httpHookReconnect() has not been implemented.');
+  }
+
+  /// 获取实时播放指标与诊断信息
+  Future<FsPlaybackMetrics> getPlaybackMetrics(int playerId) {
+    throw UnimplementedError('getPlaybackMetrics() has not been implemented.');
+  }
+
+  /// 开始无损流拷贝录制（将当前播放的音视频流保存到本地 [path]）
+  Future<int> startFastRecord(int playerId, String path) {
+    throw UnimplementedError('startFastRecord() has not been implemented.');
+  }
+
+  /// 停止录制并完成文件封装
+  Future<int> stopFastRecord(int playerId) {
+    throw UnimplementedError('stopFastRecord() has not been implemented.');
   }
 
   /// 调节视频画面色彩参数（亮度、饱和度、对比度）
